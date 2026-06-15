@@ -5,9 +5,9 @@ export function completeDemoPaymentResponse(input: { orderId?: string; providerS
   const order = findDemoOrder(input.orderId ?? "demo-1001");
   return completePayment({
     order,
-    provider: "mock",
-    providerSessionId: input.providerSessionId ?? `mock_session_${order.id}`,
-    providerPaymentId: input.providerPaymentId ?? `mock_payment_${order.id}`,
+    provider: "local_fallback",
+    providerSessionId: input.providerSessionId ?? `local_fallback_session_${order.id}`,
+    providerPaymentId: input.providerPaymentId ?? `local_fallback_payment_${order.id}`,
     amountTotalPence: order.quote?.totalPence ?? order.estimatedFeePence,
     currency: "gbp",
   });

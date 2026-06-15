@@ -56,6 +56,7 @@ type SupabaseOrderRow = {
   updated_at?: string | null;
   completed_at?: string | null;
   payment_status?: PaymentStatus | null;
+  stripe_session_id?: string | null;
   driver_id?: string | null;
   driver_name?: string | null;
   delivery_order_items?: SupabaseOrderItemRow[];
@@ -143,6 +144,7 @@ export function mapSupabaseOrder(row: SupabaseOrderRow): DeliveryOrder {
     createdAt: row.created_at,
     updatedAt: row.updated_at ?? undefined,
     paymentStatus: row.payment_status ?? "unpaid",
+    stripeSessionId: row.stripe_session_id ?? null,
     driverId: row.driver_id ?? null,
     driverName: row.driver_name ?? null,
     completedAt: row.completed_at ?? null,
@@ -189,7 +191,7 @@ export async function createOrderWithItems(input: CreateOrderInput) {
       urgency: requestOrder.urgency,
       notes: requestOrder.notes,
       status: "request_submitted",
-      estimated_fee_pence: 0,
+      estimated_fee_pence: requestOrder.estimatedFeePence,
       age_check_required: requestOrder.ageCheckRequired,
       payment_status: "unpaid",
     })
@@ -421,18 +423,20 @@ export async function rejectQuoteForOrder(orderId: string) {
 export async function markPaymentComplete(orderId: string, quoteId?: string | null, details: Record<string, unknown> = {}) {
   const order = await getOrderById(orderId);
   const supabase = createSupabaseServerClient();
+  const stripeSessionId = typeof details.sessionId === "string" ? details.sessionId : undefined;
   const { error } = await supabase
     .from("delivery_orders")
     .update({
       payment_status: "paid",
       status: "paid",
+      stripe_session_id: stripeSessionId,
       updated_at: new Date().toISOString(),
     })
     .eq("id", orderId);
   if (error) throw error;
 
   await insertStatusEvent(orderId, order.status, "paid", "system", "Checkout completed.");
-  await insertEventLog("system", "stripe_checkout_completed", "payment", orderId, { quoteId, ...details });
+  await insertEventLog("system", "stripe_checkout_completed", "payment", orderId, { quoteId, stripeSessionId, ...details });
   return getOrderById(orderId);
 }
 
@@ -556,6 +560,30 @@ export async function completeDeliveryInSupabase(input: DeliveryProofInput) {
     proof,
     order: await getOrderById(proof.orderId),
   };
+}
+
+export async function saveAgeCheckInSupabase(input: { orderId: string; checked: boolean; checkedBy?: string; checkNote?: string }) {
+  const supabase = createSupabaseServerClient();
+  const { error } = await supabase.from("age_checks").insert({
+    order_id: input.orderId,
+    checked: input.checked,
+    checked_by: input.checkedBy ?? "driver",
+    check_note: input.checkNote ?? null,
+  });
+  if (error) throw error;
+  await insertEventLog("driver", "age_check_completed", "order", input.orderId, { checked: input.checked });
+}
+
+export async function hasCompletedAgeCheck(orderId: string) {
+  const supabase = createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("age_checks")
+    .select("id")
+    .eq("order_id", orderId)
+    .eq("checked", true)
+    .limit(1);
+  if (error) throw error;
+  return Boolean(data?.length);
 }
 
 async function insertStatusEvent(

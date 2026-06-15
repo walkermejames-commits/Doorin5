@@ -64,6 +64,7 @@ export type DeliveryOrder = {
   updatedAt?: string;
   driverId?: string | null;
   driverName?: string | null;
+  stripeSessionId?: string | null;
   completedAt?: string | null;
 };
 
@@ -97,6 +98,18 @@ export const statusLabels: Record<OrderStatus, string> = {
   quote_rejected: "Quote rejected",
 };
 
+export const trackingStatusLabels: Partial<Record<OrderStatus, string>> = {
+  request_submitted: "Created",
+  paid: "Paid",
+  assigned: "Driver assigned",
+  accepted: "Accepted",
+  shopping: "Shopping",
+  collected: "Collected",
+  en_route: "On the way",
+  delivered: "Delivered",
+  completed: "Completed",
+};
+
 export const quoteStatusLabels: Record<QuoteStatus, string> = {
   draft: "Draft quote",
   sent: "Sent to customer",
@@ -117,12 +130,11 @@ export const nextStatuses: Partial<Record<OrderStatus, OrderStatus>> = {
 
 export const customerLifecycle: OrderStatus[] = [
   "request_submitted",
-  "fc_reviewing",
-  "quote_sent",
-  "quote_accepted",
   "paid",
   "assigned",
+  "accepted",
   "shopping",
+  "collected",
   "en_route",
   "delivered",
   "completed",

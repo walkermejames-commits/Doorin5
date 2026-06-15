@@ -79,7 +79,7 @@ export function TrackingClient({ orderId }: { orderId: string }) {
               <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Customer tracking</h1>
               <p className="mt-2 w-[calc(100vw-4rem)] text-sm leading-6 text-slate-300 sm:w-auto sm:max-w-2xl sm:text-base">A readable timeline for the live demo order and any locally created requests.</p>
             </div>
-            <DemoModePill label="Demo tracking" />
+            <DemoModePill label="Pilot tracking" />
           </div>
         </div>
 
@@ -103,7 +103,7 @@ export function TrackingClient({ orderId }: { orderId: string }) {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <StatusPill label={summary.statusLabel} />
-                  <StatusPill label={`Payment: ${summary.paymentStatus ?? 'unpaid'}`} />
+                  <StatusPill label={`Payment: ${paymentLabel(summary.paymentStatus)}`} />
                 </div>
               </div>
 
@@ -128,7 +128,7 @@ export function TrackingClient({ orderId }: { orderId: string }) {
                 <Info label="Dropoff" value={`${summary.dropoffAddress} (${summary.dropoffPostcode ?? summary.postcode})`} />
                 <Info label="Driver" value={summary.driverName ?? 'Not assigned yet'} />
                 <Info label="Items" value={`${summary.itemCount} item${summary.itemCount === 1 ? '' : 's'}`} />
-                <Info label="Payment" value={summary.paymentStatus ?? 'unpaid'} />
+                <Info label="Payment" value={paymentLabel(summary.paymentStatus)} />
                 <Info label="Age check" value={summary.ageCheckRequired ? 'Required before handover' : 'Not required'} />
               </div>
 
@@ -159,6 +159,10 @@ export function TrackingClient({ orderId }: { orderId: string }) {
       </div>
     </main>
   );
+}
+
+function paymentLabel(status?: string) {
+  return status === 'mock_paid' ? 'test paid' : status ?? 'unpaid';
 }
 
 function Info({ label, value }: { label: string; value: string }) {

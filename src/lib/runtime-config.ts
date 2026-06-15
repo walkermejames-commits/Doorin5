@@ -6,9 +6,15 @@ export type RuntimeConfig = {
   stripeReady: boolean;
   authReady: boolean;
   demoMode: boolean;
+  functioningPilotReady: boolean;
+  persistenceReady: boolean;
+  paymentsReady: boolean;
+  driverWorkflowReady: boolean;
+  localFallbackEnabled: boolean;
   missingEnvVars: string[];
   blockers: string[];
   warnings: string[];
+  nextAction: string;
   status: "ok" | "warning" | "error";
 };
 
@@ -35,13 +41,17 @@ export function getRuntimeConfig(): RuntimeConfig {
   const supabaseReady = hasValue(process.env.NEXT_PUBLIC_SUPABASE_URL) && hasValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) && hasValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const stripeReady = hasValue(process.env.STRIPE_SECRET_KEY) && (hasValue(process.env.STRIPE_PUBLIC_KEY) || hasValue(process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY) || hasValue(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)) && hasValue(process.env.STRIPE_WEBHOOK_SECRET);
   const authReady = hasValue(process.env.FC_ACCESS_CODE) && hasValue(process.env.DRIVER_ACCESS_CODE);
-  const demoMode = !supabaseReady;
 
   const deploymentMode: DeploymentMode = process.env.VERCEL_ENV === "production"
     ? "production"
     : process.env.VERCEL_ENV === "preview"
       ? "preview"
       : "local";
+  const localFallbackEnabled = !supabaseReady;
+  const demoMode = localFallbackEnabled;
+  const persistenceReady = supabaseReady;
+  const paymentsReady = stripeReady || localFallbackEnabled;
+  const driverWorkflowReady = authReady || deploymentMode !== "production";
 
   const blockers: string[] = [];
   const warnings: string[] = [];
@@ -55,12 +65,23 @@ export function getRuntimeConfig(): RuntimeConfig {
   }
 
   if (!authReady) {
-    warnings.push("Pilot passcodes are not fully configured; demo access remains open.");
+    warnings.push("Pilot passcodes are not fully configured; local fallback access remains available.");
   }
 
-  if (demoMode) {
-    warnings.push("Supabase is unavailable, so the pilot is running in demo fallback mode.");
+  if (localFallbackEnabled) {
+    warnings.push("Supabase is unavailable, so the pilot is functioning in local fallback mode.");
   }
+
+  const functioningPilotReady = blockers.length === 0 && (persistenceReady || localFallbackEnabled) && paymentsReady && driverWorkflowReady;
+  const nextAction = blockers.length
+    ? "Fix the production blockers before taking live orders."
+    : !persistenceReady
+      ? "Use local fallback for walkthroughs, then add Supabase service-role env vars for persistent orders."
+      : !stripeReady
+        ? "Supabase persistence is ready; add Stripe keys and webhook secret for real payment completion."
+        : !authReady
+          ? "Add FC and driver access codes before sharing the pilot beyond localhost."
+          : "The pilot is ready for an end-to-end paid-order rehearsal.";
 
   const status: RuntimeConfig["status"] = blockers.length > 0 ? "error" : warnings.length > 0 ? "warning" : "ok";
 
@@ -70,9 +91,15 @@ export function getRuntimeConfig(): RuntimeConfig {
     stripeReady,
     authReady,
     demoMode,
+    functioningPilotReady,
+    persistenceReady,
+    paymentsReady,
+    driverWorkflowReady,
+    localFallbackEnabled,
     missingEnvVars,
     blockers,
     warnings,
+    nextAction,
     status,
   };
 }

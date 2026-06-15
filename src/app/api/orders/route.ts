@@ -13,14 +13,14 @@ export async function POST(request: Request) {
 
   if (isDemoMode()) {
     const order = buildDraftOrder(body);
-    return jsonOk({ mode: "demo", order }, { status: 201 });
+    return jsonOk({ mode: "local_fallback", order }, { status: 201 });
   }
 
   try {
     const order = await createOrderWithItems(body);
     return jsonOk({ mode: "supabase", order }, { status: 201 });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown Supabase error";
-    return jsonError(message, 500);
+    const message = error instanceof Error ? error.message : "Unknown Supabase error.";
+    return jsonError(`Order could not be persisted in Supabase: ${message}`, 500);
   }
 }

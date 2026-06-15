@@ -12,10 +12,16 @@ export function getHealthReport() {
     supabaseReady: config.supabaseReady,
     stripeReady: config.stripeReady,
     authReady: config.authReady,
+    functioningPilotReady: config.functioningPilotReady,
+    persistenceReady: config.persistenceReady,
+    paymentsReady: config.paymentsReady,
+    driverWorkflowReady: config.driverWorkflowReady,
+    localFallbackEnabled: config.localFallbackEnabled,
     missingEnvVars: config.missingEnvVars,
     blockers: config.blockers,
     warnings: config.warnings,
     productionReadiness: config.blockers.length === 0,
+    nextAction: config.nextAction,
     timestamp: new Date().toISOString(),
   };
 }

@@ -12,8 +12,8 @@ const roleLabels: Record<PilotRole, string> = {
 };
 
 const demoHints: Record<PilotRole, string> = {
-  fc: "Local demo hint: fc-demo",
-  driver: "Local demo hint: driver-demo",
+  fc: "Local fallback hint: fc-demo",
+  driver: "Local fallback hint: driver-demo",
 };
 
 export function PilotAccessGate({ role, children }: { role: PilotRole; children: React.ReactNode }) {

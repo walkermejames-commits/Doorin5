@@ -174,7 +174,7 @@ export default function DriverDashboard() {
             <p className="mt-2 w-[calc(100vw-4rem)] text-sm leading-6 text-slate-300 sm:w-auto sm:max-w-2xl sm:text-base">Paid, FC-approved jobs only. No unpaid customer requests appear here.</p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <DemoModePill label={mode === 'supabase' ? 'Supabase live' : 'Demo driver board'} />
+            <DemoModePill label={mode === 'supabase' ? 'Supabase live' : 'Local fallback driver board'} />
             <Link href="/fc" className="rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-sm font-black text-white hover:bg-white/18">
               FC view
             </Link>
@@ -368,7 +368,7 @@ function JobCard({
         <Info label="Delivery fee" value={formatMoney(order.quote?.deliveryFeePence ?? order.estimatedFeePence)} />
       </div>
       <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold">
-        <span className="rounded-lg bg-slate-950 px-3 py-1 text-white">Payment: {order.paymentStatus ?? 'unpaid'}</span>
+        <span className="rounded-lg bg-slate-950 px-3 py-1 text-white">Payment: {paymentLabel(order.paymentStatus)}</span>
         <span className="rounded-lg bg-emerald-100 px-3 py-1 text-emerald-800">FC priced</span>
       </div>
       <div className="mt-4 flex flex-wrap gap-2 text-sm">
@@ -387,7 +387,7 @@ function JobCard({
         ))}
       </ul>
       {order.ageCheckRequired && (
-        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-bold text-amber-900">Check valid photo ID before handover.</p>
+        <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-bold text-amber-900">Check valid photo ID before handover. In local fallback this is a test ID check.</p>
       )}
       <button
         type="button"
@@ -400,6 +400,10 @@ function JobCard({
       </button>
     </article>
   );
+}
+
+function paymentLabel(status?: string) {
+  return status === 'mock_paid' ? 'test paid' : status ?? 'unpaid';
 }
 
 function buildMapsLink(query: string) {

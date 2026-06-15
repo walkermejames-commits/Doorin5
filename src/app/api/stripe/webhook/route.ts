@@ -27,18 +27,19 @@ export async function POST(request: Request) {
     const quoteId = session.metadata?.quoteId;
 
     if (!orderId) {
-      return Response.json({ ok: true, received: true, note: "No orderId in Stripe metadata." }, { status: 200 });
+      return Response.json({ ok: false, error: "Stripe checkout.session.completed is missing metadata.orderId." }, { status: 400 });
     }
 
     try {
       await markPaymentComplete(orderId, quoteId, {
         sessionId: session.id,
         amountTotal: session.amount_total,
+        currency: session.currency,
         paymentIntent: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Webhook update failed.";
-      return Response.json({ ok: true, received: true, warning: message }, { status: 200 });
+      return Response.json({ ok: false, received: true, error: message }, { status: 500 });
     }
   }
 

@@ -10,10 +10,10 @@ export async function POST(request: Request) {
   try {
     if (isDemoMode()) {
       const order = findDemoOrder(body.orderId);
-      if (order.status !== "paid" || order.paymentStatus !== "paid") {
+      if (order.status !== "paid" || !["paid", "mock_paid"].includes(order.paymentStatus ?? "unpaid")) {
         return jsonError("Only paid orders can be assigned to a driver.", 400);
       }
-      return jsonOk({ mode: "demo", ...assignDemoDriverResponse(body) }, { status: 201 });
+      return jsonOk({ mode: "local_fallback", ...assignDemoDriverResponse(body) }, { status: 201 });
     }
 
     const order = await assignDriverToOrder({

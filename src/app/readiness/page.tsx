@@ -6,24 +6,24 @@ import { getHealthReport } from "../../lib/health";
 
 export default function ReadinessPage() {
   const health = getHealthReport();
-  const nextAction = getNextAction(health);
 
   return (
-    <PageShell eyebrow="Pilot readiness" title="Doorin5 demo readiness" intro="A plain-English check of the env setup, demo fallback, payment provider and production blockers.">
+    <PageShell eyebrow="Pilot readiness" title="Doorin5 pilot readiness" intro="A plain-English check of persistence, payments, driver workflow, local fallback and live-launch blockers.">
       <div className="grid gap-6 lg:grid-cols-[1fr_0.74fr]">
         <SectionCard title="Runtime state">
           <div className="grid gap-3 sm:grid-cols-2">
+            <ReadinessTile label="Functioning pilot" value={health.functioningPilotReady ? "ready" : "blocked"} good={health.functioningPilotReady} />
             <ReadinessTile label="Deployment mode" value={health.deploymentMode} good={health.deploymentMode !== "production" || !health.blockers.length} />
-            <ReadinessTile label="Demo mode" value={health.demoMode ? "on" : "off"} good />
-            <ReadinessTile label="Supabase ready" value={health.supabaseReady ? "yes" : "no"} good={health.supabaseReady || health.demoMode} />
-            <ReadinessTile label="Stripe ready" value={health.stripeReady ? "yes" : "no"} good={health.stripeReady || health.demoMode} />
-            <ReadinessTile label="Auth ready" value={health.authReady ? "yes" : "local fallback"} good={health.authReady || health.deploymentMode === "local"} />
+            <ReadinessTile label="Persistence ready" value={health.persistenceReady ? "yes" : "local fallback"} good={health.persistenceReady || health.localFallbackEnabled} />
+            <ReadinessTile label="Payments ready" value={health.paymentsReady ? "yes" : "no"} good={health.paymentsReady} />
+            <ReadinessTile label="Driver workflow" value={health.driverWorkflowReady ? "ready" : "needs access codes"} good={health.driverWorkflowReady} />
+            <ReadinessTile label="Local fallback" value={health.localFallbackEnabled ? "enabled" : "off"} good />
             <ReadinessTile label="Overall" value={health.status} good={health.status !== "error"} />
           </div>
         </SectionCard>
 
         <SectionCard title="Next action">
-          <p className="text-lg font-black leading-7 text-[#241124]">{nextAction}</p>
+          <p className="text-lg font-black leading-7 text-[#241124]">{health.nextAction}</p>
           <div className="mt-5 flex flex-col gap-3">
             <Link href="/order" className="rounded-xl bg-[#0f6b4f] px-5 py-3 text-center font-black text-white">Start order loop</Link>
             <Link href="/fc" className="rounded-xl border border-[#d8cdbd] bg-white px-5 py-3 text-center font-black">Open FC dashboard</Link>
@@ -39,14 +39,6 @@ export default function ReadinessPage() {
       </div>
     </PageShell>
   );
-}
-
-function getNextAction(health: ReturnType<typeof getHealthReport>) {
-  if (health.blockers.length) return "Fix the production blockers before a public pilot.";
-  if (!health.authReady) return "Add FC_ACCESS_CODE and DRIVER_ACCESS_CODE before sharing non-local access.";
-  if (health.demoMode) return "Demo mode is safe to show locally; add Supabase when you need persistence.";
-  if (!health.stripeReady) return "Supabase is ready; add Stripe keys before taking real payments.";
-  return "The pilot loop is ready for an end-to-end demo.";
 }
 
 function ReadinessTile({ label, value, good }: { label: string; value: string; good: boolean }) {

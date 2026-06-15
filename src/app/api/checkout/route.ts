@@ -75,6 +75,7 @@ export async function POST(request: Request) {
       return jsonOk(
         {
           provider: "stripe",
+          mode: process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_") ? "stripe_test" : "stripe",
           sessionId: session.id,
           checkoutUrl: session.url,
           orderId: order.id,
@@ -96,8 +97,9 @@ export async function POST(request: Request) {
     {
       ...createMockCheckoutSession(order, quote),
       amountTotalPence: checkoutQuote.totalPence,
-      provider: "mock",
+      provider: "local_fallback",
       quoteId: acceptedQuote ? checkoutQuote.id : null,
+      mode: "local_fallback",
     },
     { status: 201 }
   );

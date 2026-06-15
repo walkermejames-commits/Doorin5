@@ -1,4 +1,4 @@
-import { DeliveryOrder, OrderStatus, customerLifecycle, statusLabels } from "./local-delivery";
+import { DeliveryOrder, OrderStatus, customerLifecycle, statusLabels, trackingStatusLabels } from "./local-delivery";
 
 function effectiveTimelineStatus(order: DeliveryOrder, step: OrderStatus) {
   if (step === "paid") return order.status === "payment_pending" ? "payment_pending" : order.status;
@@ -13,7 +13,7 @@ export function getOrderTimeline(order: DeliveryOrder) {
 
   return customerLifecycle.map((status, index) => ({
     status,
-    label: statusLabels[status],
+    label: trackingStatusLabels[status] ?? statusLabels[status],
     done: safeIndex >= index && !["quote_rejected", "quote_expired", "cancelled"].includes(order.status),
     active: safeIndex === index && !["quote_rejected", "quote_expired", "cancelled"].includes(order.status),
   }));

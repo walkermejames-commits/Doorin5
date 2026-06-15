@@ -51,14 +51,14 @@ export default function FcDashboard() {
   }
 
   const queues = useMemo(() => {
-    const newRequests = orders.filter((order) => ["request_submitted", "fc_reviewing"].includes(order.status));
+    const newRequests = orders.filter((order) => ["request_submitted", "fc_reviewing", "quote_sent", "payment_pending"].includes(order.status) && !isPaidForDispatch(order, mode));
     const quoteSent = orders.filter((order) => order.status === "quote_sent");
-    const paidReady = orders.filter((order) => isDispatchable(order));
+    const paidReady = orders.filter((order) => isDispatchable(order) || isLocalFallbackDispatchable(order, mode));
     const active = orders.filter((order) => ["assigned", "accepted", "shopping", "collected", "en_route", "delivered"].includes(order.status));
     const completed = orders.filter((order) => order.status === "completed");
     const exceptions = orders.filter((order) => order.ageCheckRequired && !["completed", "cancelled"].includes(order.status));
     return { newRequests, quoteSent, paidReady, active, completed, exceptions };
-  }, [orders]);
+  }, [mode, orders]);
 
   const revenue = orders.reduce((total, order) => total + (order.quote?.totalPence ?? 0), 0);
   async function fcAction(orderId: string, action: "start_review" | "cancel") {
@@ -137,14 +137,14 @@ export default function FcDashboard() {
   return (
     <PilotAccessGate role="fc">
       <PageShell
-        eyebrow={mode === "supabase" ? "Supabase live" : "Demo FC board"}
+        eyebrow={mode === "supabase" ? "Supabase live" : "Local fallback FC board"}
         title="FC control centre"
         intro="Review customer requests, build quotes, wait for payment, then dispatch paid jobs to drivers."
       >
       <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#eadfce] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm font-black text-[#241124]">Pilot readiness</p>
-          <p className="text-sm text-[#726456]">Check env setup, demo mode, Stripe, Supabase and production blockers before showing the app.</p>
+          <p className="text-sm text-[#726456]">Check env setup, pilot mode, Stripe, Supabase and production blockers before showing the app.</p>
         </div>
         <Link href="/readiness" className="rounded-xl bg-[#241124] px-4 py-3 text-center text-sm font-black text-white">
           Open readiness
@@ -193,17 +193,17 @@ export default function FcDashboard() {
         </SectionCard>
 
         <div className="space-y-6">
-          <SectionCard title="Quote sent" intro="Waiting for customer approval.">
+          <SectionCard title="Quote sent" intro="Waiting for customer approval or payment.">
             <OrderList orders={queues.quoteSent} empty="No quotes waiting for customers." />
           </SectionCard>
           <SectionCard title="Exceptions" intro="Age-restricted jobs stay visible here until ID-sensitive handover is complete.">
             <OrderList orders={queues.exceptions} empty="No restricted-item exceptions." />
           </SectionCard>
-          <SectionCard title="Paid and ready to dispatch" intro="Only these jobs can be assigned.">
+          <SectionCard title="Paid and ready to dispatch" intro="Only paid jobs can be assigned. Local fallback test-paid jobs are allowed for pilot walkthroughs.">
             <div className="space-y-3">
               {queues.paidReady.length ? queues.paidReady.map((order) => (
                 <OrderCard key={order.id} order={order}>
-                  <ActionButton onClick={() => dispatch(order)} disabled={busy === `dispatch:${order.id}`} tone="primary" className="mt-4 w-full">Assign driver</ActionButton>
+                  <ActionButton onClick={() => dispatch(order)} disabled={busy === `dispatch:${order.id}` || !isPaidForDispatch(order, mode)} tone="primary" className="mt-4 w-full">Assign driver</ActionButton>
                 </OrderCard>
               )) : <Empty label="No paid jobs waiting for drivers." />}
             </div>
@@ -235,7 +235,7 @@ function OrderCard({ order, children }: { order: FcOrder; children?: React.React
         </div>
         <div className="flex flex-wrap gap-2">
           <StatusPill status={order.status} />
-          <StatusPill label={`Payment: ${order.paymentStatus ?? "unpaid"}`} />
+          <StatusPill label={`Payment: ${paymentLabel(order.paymentStatus)}`} />
         </div>
       </div>
       <div className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
@@ -259,6 +259,18 @@ function OrderCard({ order, children }: { order: FcOrder; children?: React.React
 
 function OrderList({ orders, empty }: { orders: FcOrder[]; empty: string }) {
   return <div className="space-y-3">{orders.length ? orders.map((order) => <OrderCard key={order.id} order={order} />) : <Empty label={empty} />}</div>;
+}
+
+function isPaidForDispatch(order: FcOrder, mode: "demo" | "supabase") {
+  return order.paymentStatus === "paid" || (mode === "demo" && order.paymentStatus === "mock_paid");
+}
+
+function isLocalFallbackDispatchable(order: FcOrder, mode: "demo" | "supabase") {
+  return mode === "demo" && order.status === "paid" && order.paymentStatus === "mock_paid" && !order.driverId && !order.driverName;
+}
+
+function paymentLabel(status?: string) {
+  return status === "mock_paid" ? "test paid" : status ?? "unpaid";
 }
 
 function Info({ label, value }: { label: string; value: string }) {

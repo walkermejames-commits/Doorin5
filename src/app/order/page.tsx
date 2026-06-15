@@ -20,7 +20,7 @@ const blankItem: ItemRow = { name: "", quantity: 1, notes: "", ageRestricted: fa
 const urgencyOptions = ["ASAP", "Within 60 minutes", "Tonight", "Schedule with FC"];
 
 type CheckoutSession = {
-  provider: "stripe" | "mock";
+  provider: "stripe" | "local_fallback";
   sessionId?: string;
   id?: string;
   checkoutUrl?: string | null;
@@ -143,19 +143,19 @@ export default function OrderPage() {
     setCheckoutError("");
 
     try {
-      const response = await fetch("/api/complete-demo", {
+      const response = await fetch("/api/payments/complete-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderId: createdOrder.id,
-          providerSessionId: checkoutSession?.sessionId ?? checkoutSession?.id ?? `mock_checkout_${createdOrder.id}`,
+          providerSessionId: checkoutSession?.sessionId ?? checkoutSession?.id ?? `local_fallback_checkout_${createdOrder.id}`,
         }),
       });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error ?? "Demo payment could not be completed.");
+      if (!response.ok) throw new Error(payload.error ?? "Test payment could not be completed.");
       setPaymentComplete(true);
     } catch (error) {
-      setCheckoutError(error instanceof Error ? error.message : "Demo payment could not be completed.");
+      setCheckoutError(error instanceof Error ? error.message : "Test payment could not be completed.");
     } finally {
       setPaymentLoading(false);
     }
@@ -163,7 +163,7 @@ export default function OrderPage() {
 
   if (createdOrder) {
     return (
-      <PageShell eyebrow="Demo checkout handoff" title="Your Doorin5 request is ready for pilot payment." intro="This keeps the browser demo moving end to end. Stripe is used when configured; otherwise Doorin5 shows a mock payment completion step.">
+      <PageShell eyebrow="Pilot checkout handoff" title="Your Doorin5 request is ready for payment." intro="Stripe is used when configured. Without secrets, Doorin5 runs a local fallback test payment so the pilot flow remains safe to show.">
         <div className="grid gap-6 lg:grid-cols-[1fr_0.44fr]">
           <SectionCard title="Payment panel" intro="Pay the delivery fee to unlock FC dispatch and driver progress in the demo loop.">
             <div className="space-y-5">
@@ -173,7 +173,7 @@ export default function OrderPage() {
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <MiniMetric label="Estimated delivery fee" value={formatMoney(createdOrder.estimatedFeePence)} />
-                <MiniMetric label="Payment status" value={paymentComplete ? "mock paid" : createdOrder.paymentStatus ?? "unpaid"} />
+                <MiniMetric label="Payment status" value={paymentComplete ? "test paid" : createdOrder.paymentStatus ?? "unpaid"} />
                 <MiniMetric label="Age check" value={createdOrder.ageCheckRequired ? "required" : "not needed"} />
               </div>
 
@@ -192,15 +192,15 @@ export default function OrderPage() {
                 </ActionButton>
               )}
 
-              {checkoutSession?.provider === "mock" && !paymentComplete && (
+              {checkoutSession?.provider === "local_fallback" && !paymentComplete && (
                 <div className="rounded-2xl border border-[#eadfce] bg-[#fffaf1] p-4">
-                  <p className="text-sm font-black text-[#241124]">Mock checkout is ready.</p>
+                  <p className="text-sm font-black text-[#241124]">Sandbox checkout is ready.</p>
                   <p className="mt-2 text-sm leading-6 text-[#726456]">
-                    Stripe is not configured, so this local demo uses a safe mock payment step for {formatMoney(checkoutSession.amountTotalPence)}.
+                    Stripe is not configured, so this local fallback uses a safe test payment step for {formatMoney(checkoutSession.amountTotalPence)}.
                   </p>
                   <ActionButton onClick={completeDemoPayment} disabled={paymentLoading} tone="dark" className="mt-4 w-full sm:w-fit">
                     {paymentLoading ? <Loader2 className="animate-spin" size={18} /> : <CheckCircle2 size={18} />}
-                    Complete demo payment
+                    Complete test payment
                   </ActionButton>
                 </div>
               )}
@@ -209,7 +209,7 @@ export default function OrderPage() {
                 <div className="rounded-2xl bg-[#e8f4ed] p-5">
                   <p className="flex items-center gap-2 text-lg font-black text-[#0f6b4f]">
                     <CheckCircle2 size={20} />
-                    Demo payment complete
+                    Test payment complete
                   </p>
                   <div className="mt-4 grid gap-3 sm:grid-cols-3">
                     <ActionButton href="/fc" tone="primary">Open FC</ActionButton>

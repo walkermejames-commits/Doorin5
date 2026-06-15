@@ -2,7 +2,7 @@ import { buildDeliveryProof, validateDeliveryProof } from "../../../../lib/deliv
 import { isDemoMode } from "../../../../lib/demo-mode";
 import { jsonError, jsonOk } from "../../../../lib/http";
 import { findDemoOrder } from "../../../../lib/mock-orders";
-import { completeDeliveryInSupabase, getOrderById } from "../../../../lib/order-repository";
+import { completeDeliveryInSupabase, getOrderById, hasCompletedAgeCheck } from "../../../../lib/order-repository";
 
 export async function POST(request: Request) {
   const body = await request.json();
@@ -26,10 +26,16 @@ export async function POST(request: Request) {
   }
 
   if (demoMode) {
-    return jsonOk({ mode: "demo", ...buildDeliveryProof(body) }, { status: 201 });
+    return jsonOk({ mode: "local_fallback", ...buildDeliveryProof(body) }, { status: 201 });
   }
 
   try {
+    if (ageCheckRequired) {
+      const checked = await hasCompletedAgeCheck(body.orderId);
+      if (!checked) {
+        return jsonError("Restricted-item delivery must be verified with /api/driver/verify before completion.", 400);
+      }
+    }
     const result = await completeDeliveryInSupabase(body);
     return jsonOk({ mode: "supabase", ...result.proof, order: result.order }, { status: 201 });
   } catch (error) {

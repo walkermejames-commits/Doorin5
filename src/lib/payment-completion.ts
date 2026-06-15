@@ -5,7 +5,7 @@ import { paymentConfirmedEntry } from "./event-log";
 
 export type PaymentCompletionInput = {
   order: DeliveryOrder;
-  provider: "mock" | "stripe";
+  provider: "local_fallback" | "stripe" | "stripe_test";
   providerSessionId?: string;
   providerPaymentId?: string;
   amountTotalPence?: number;
@@ -17,6 +17,7 @@ export function completePayment(input: PaymentCompletionInput) {
   const updatedOrder: DeliveryOrder = {
     ...input.order,
     status: newStatus,
+    paymentStatus: "paid",
   };
 
   return {

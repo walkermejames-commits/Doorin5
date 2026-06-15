@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { getRuntimeConfig } from '../src/lib/runtime-config';
 import { buildRequestOrder, progressStatus } from '../src/lib/order-actions';
 import { estimateDeliveryFee, isLikelyServiceArea, nextStatuses } from '../src/lib/local-delivery';
+import { POST as checkoutPost } from '../src/app/api/checkout/route';
 
+async function main() {
 const config = getRuntimeConfig();
 
 assert.ok(typeof config.deploymentMode === 'string');
@@ -10,6 +13,12 @@ assert.ok(typeof config.supabaseReady === 'boolean');
 assert.ok(typeof config.stripeReady === 'boolean');
 assert.ok(typeof config.authReady === 'boolean');
 assert.ok(typeof config.demoMode === 'boolean');
+assert.ok(typeof config.functioningPilotReady === 'boolean');
+assert.ok(typeof config.persistenceReady === 'boolean');
+assert.ok(typeof config.paymentsReady === 'boolean');
+assert.ok(typeof config.driverWorkflowReady === 'boolean');
+assert.ok(typeof config.localFallbackEnabled === 'boolean');
+assert.ok(typeof config.nextAction === 'string');
 assert.ok(Array.isArray(config.missingEnvVars));
 assert.ok(Array.isArray(config.blockers));
 assert.ok(Array.isArray(config.warnings));
@@ -53,7 +62,45 @@ const missingConfig = getRuntimeConfig();
 assert.equal(missingConfig.supabaseReady, false);
 assert.equal(missingConfig.stripeReady, false);
 assert.equal(missingConfig.demoMode, true);
+assert.equal(missingConfig.localFallbackEnabled, true);
 assert.ok(missingConfig.missingEnvVars.length >= 6);
+for (const [key, value] of previousEnv) {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+}
+
+const customerFacingFiles = [
+  'src/app/order/page.tsx',
+  'src/app/fc/page.tsx',
+  'src/app/driver/page.tsx',
+  'src/app/track/[orderId]/TrackingClient.tsx',
+  'src/components/HomePage.tsx',
+  'src/components/DemoModePill.tsx',
+  'src/components/PilotAccessGate.tsx',
+];
+for (const file of customerFacingFiles) {
+  const text = readFileSync(file, 'utf8');
+  assert.ok(!/\bmock\b/i.test(text), `${file} contains user-facing mock wording`);
+  assert.ok(!/demo payment|demo checkout/i.test(text), `${file} contains old demo payment wording`);
+}
+
+const ordersRoute = readFileSync('src/app/api/orders/route.ts', 'utf8');
+assert.ok(ordersRoute.includes('Order could not be persisted in Supabase'));
+assert.ok(!ordersRoute.includes('findDemoOrder'));
+
+for (const key of envKeys) delete process.env[key];
+const checkoutResponse = await checkoutPost(
+  new Request('http://localhost/api/checkout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderId: 'demo-1002' }),
+  })
+);
+const checkoutJson = await checkoutResponse.json();
+assert.equal(checkoutResponse.status, 201);
+assert.equal(checkoutJson.data.provider, 'local_fallback');
+assert.equal(checkoutJson.data.mode, 'local_fallback');
+assert.ok(checkoutJson.data.amountTotalPence > 0);
 for (const [key, value] of previousEnv) {
   if (value === undefined) delete process.env[key];
   else process.env[key] = value;
@@ -61,11 +108,18 @@ for (const [key, value] of previousEnv) {
 
 console.log('Pilot-ready smoke test passed:', {
   deploymentMode: config.deploymentMode,
-  demoMode: config.demoMode,
+  localFallbackEnabled: config.localFallbackEnabled,
+  functioningPilotReady: config.functioningPilotReady,
   supabaseReady: config.supabaseReady,
   stripeReady: config.stripeReady,
   authReady: config.authReady,
   missingEnvVars: config.missingEnvVars,
   blockers: config.blockers,
   warnings: config.warnings,
+});
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
 });
