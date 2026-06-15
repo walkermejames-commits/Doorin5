@@ -1,6 +1,5 @@
 import { getHealthReport } from "../../lib/health";
 import { getPilotAudit } from "../../lib/pilot-audit";
-import { Checklist } from "../../components/Checklist";
 import Link from "next/link";
 
 export default async function ReadinessPage() {
@@ -16,8 +15,8 @@ export default async function ReadinessPage() {
 
       <div className="bg-white border rounded-xl p-6">
         <h2 className="text-xl font-semibold mb-4">Core Systems</h2>
-        <Checklist
-          items={[
+        <ul className="space-y-2">
+          {[
             ["App boots", audit.appBoots],
             ["Order creation path", audit.orderCreationReady],
             ["Checkout handoff", audit.checkoutReady],
@@ -25,14 +24,21 @@ export default async function ReadinessPage() {
             ["FC dispatch workflow", audit.fcDispatchReady],
             ["Driver workflow", audit.driverWorkflowReady],
             ["Restricted item verification", audit.restrictedItemVerificationReady],
-          ]}
-        />
+          ].map(([label, ok], i) => (
+            <li key={i} className="flex items-center gap-2">
+              <span className={ok ? "text-green-600" : "text-red-600"}>
+                {ok ? "✅" : "❌"}
+              </span>
+              <span>{label}</span>
+            </li>
+          ))}
+        </ul>
       </div>
 
       <div className="bg-white border rounded-xl p-6">
         <h2 className="text-xl font-semibold mb-4">Money & Revenue Readiness (NEW)</h2>
-        <Checklist
-          items={[
+        <ul className="space-y-2">
+          {[
             ["Basket pricing + 20% markup ready", audit.basketPricingReady],
             ["Product catalogue ready", audit.productCatalogueReady],
             ["Fulfilment float system ready", audit.fulfilmentFloatReady],
@@ -40,8 +46,15 @@ export default async function ReadinessPage() {
             ["Can reserve basket float", audit.canReserveBasketFloat],
             ["Can take test payment", audit.canTakeTestPayment],
             ["Can take live payment", audit.canTakeLivePayment],
-          ]}
-        />
+          ].map(([label, ok], i) => (
+            <li key={i} className="flex items-center gap-2">
+              <span className={ok ? "text-green-600" : "text-red-600"}>
+                {ok ? "✅" : "❌"}
+              </span>
+              <span>{label}</span>
+            </li>
+          ))}
+        </ul>
         <div className="mt-4 text-sm text-gray-600">
           Available fulfilment float: £{(audit.availableFulfilmentFloatPence / 100).toFixed(2)}<br />
           Max safe first basket: £{((audit.maxSafeFirstBasketPence || 2500) / 100).toFixed(2)}<br />
