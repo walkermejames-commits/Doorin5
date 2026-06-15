@@ -128,3 +128,105 @@ Before taking live orders, the app still needs:
 ## First commercial goal
 
 Use the pilot walkthrough to pitch one local takeaway, shop, or independent driver workflow. The first milestone is not national scale. The first milestone is one real local business saying yes.
+
+## First paid pilot (NEW - basket + float model)
+
+Doorin5 now charges the **full basket**:
+
+1. Shop goods at RRP
+2. 20% markup on goods (Doorin5 service fee)
+3. Delivery fee (£5.99 core / £8.99 wider)
+4. +£2 ID-check fee for restricted items
+
+**Core formula**:
+- goodsSubtotalRrpPence = sum(item.rrpPence × qty)
+- goodsMarkupPence = round(goodsSubtotalRrpPence × 0.20)
+- customerTotalPence = goodsSubtotalRrpPence + goodsMarkupPence + deliveryFeePence + idCheckFeePence
+- shopFloatRequiredPence = goodsSubtotalRrpPence (cash needed to buy goods)
+- estimatedGrossProfitPence = goodsMarkupPence + deliveryFeePence + idCheckFeePence
+
+**Critical cash-flow rule**: Stripe confirmation ≠ immediate cash in bank. Payouts can take days. Doorin5 **must** have enough fulfilment float in the ledger **before** shopping or dispatching.
+
+### Fulfilment float
+- Local default: £50 (configurable via DEFAULT_LOCAL_FULFILMENT_FLOAT_PENCE)
+- Supabase mode: sum(added + released + payouts) − sum(reserved + purchased + refunds)
+- Orders with shopFloatRequiredPence > availableFloat are blocked (float_status = 'float_blocked')
+- FC must mark goods purchased → records goods_purchased entry → releases float pressure
+
+### First paid pilot checklist
+1. Supabase connected (or local fallback for test)
+2. Stripe test checkout works (or local test payment)
+3. Webhook marks order paid + payout_status=pending
+4. Customer sees goods RRP + 20% markup + delivery + ID fee on /order and /checkout
+5. FC dashboard shows goods cost, markup, profit, float required, payout pending
+6. FC confirms enough float → marks goods purchased
+7. Dispatch only when paid + purchased + float safe
+8. Driver completes
+9. Switch to live Stripe keys ONLY after controlled test with known customer
+10. First real order from known local tester/shop
+
+### Recommended first float
+Start with £50–£100 float. Cap first baskets to £25 RRP max until payout history builds.
+
+## Basket and cash-flow model
+
+Customer pays upfront for goods + markup + delivery.
+Doorin5 buys goods from shop using float.
+Stripe payout later reimburses + profit.
+Never shop an order without confirmed float reservation.
+
+## Product markup model
+
+All catalogue items use conservative starter RRPs marked "starter estimate - verify before live use".
+20% markup is hard-coded in basket-pricing.ts.
+Custom items without RRP require FC price confirmation before checkout to avoid undercharging.
+
+## How to test local fallback (with goods basket)
+
+1. No secrets in .env.local
+2. npm run dev
+3. /order → add items from catalogue or custom
+4. See customerTotalPence includes goods + 20%
+5. Checkout uses local_fallback, shows full amount
+6. Complete test payment
+7. /fc sees float status, can "Mark goods purchased"
+8. Dispatch works
+
+## How to test Stripe test mode
+
+1. Add test keys + webhook secret
+2. Forward webhook with Stripe CLI
+3. Place order with goods
+4. Pay via Stripe Checkout (full customerTotalPence)
+5. Webhook fires → order paid, payout pending, ready_to_shop if float ok
+
+## How to know it is ready for live money
+
+Open /money or GET /api/pilot/audit
+Look for:
+- canTakeLivePayment: true
+- liveLaunchRiskLevel: "low"
+- firstRevenueBlockers: []
+- availableFulfilmentFloatPence >= basket RRP
+
+## First real order checklist
+1. Open /money — confirm status
+2. Confirm float available
+3. Place small controlled order (£10-15 basket)
+4. Customer pays full amount
+5. FC marks goods purchased
+6. Dispatch to test driver
+7. Complete delivery
+8. Log payout when arrives
+9. Celebrate first £ revenue
+
+## Smoke tests
+
+```bash
+npm run smoke:pilot
+npm run smoke:money   # NEW
+npm run lint
+npm run build
+```
+
+All must pass before first paid customer.
