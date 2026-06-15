@@ -16,7 +16,14 @@ interface MoneyAudit {
   basketPricingReady: boolean;
   fulfilmentFloatReady: boolean;
   productCatalogueReady: boolean;
-  // add more as needed
+  // New fields from updated audit
+  maxSafeFirstBasketPence?: number;
+  stripeCheckoutReady?: boolean;
+  stripeWebhookReady?: boolean;
+  supabasePersistenceReady?: boolean;
+  orderToPaymentReady?: boolean;
+  paidOrderDispatchReady?: boolean;
+  canReserveBasketFloat?: boolean;
 }
 
 export default function MoneyPage() {
@@ -77,7 +84,7 @@ export default function MoneyPage() {
             <div className="font-semibold mb-2">Fulfilment Float</div>
             <div className="text-2xl font-mono">£{(audit.availableFulfilmentFloatPence / 100).toFixed(2)}</div>
             <div className="text-xs text-gray-500">Available to shop goods (local default £50)</div>
-            <div className="mt-2 text-xs">Max safe first basket: £{(audit.maxSafeFirstBasketPence || 2500) / 100}</div>
+            <div className="mt-2 text-xs">Max safe first basket: £{((audit.maxSafeFirstBasketPence || 2500) / 100).toFixed(2)}</div>
           </div>
         </div>
       </div>
