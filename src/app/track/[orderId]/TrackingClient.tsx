@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
-import { DemoModePill } from '../../../components/DemoModePill';
+import { PilotModePill } from '../../../components/PilotModePill';
 import { Timeline } from '../../../components/ui/Timeline';
 import { StatusPill } from '../../../components/ui/StatusPill';
 import { formatMoney, type DeliveryQuote } from '../../../lib/local-delivery';
@@ -16,6 +16,7 @@ type TimelineStep = {
 };
 
 type TrackingSummary = {
+  mode?: 'local_fallback' | 'supabase';
   id: string;
   customerName: string;
   postcode: string;
@@ -30,6 +31,7 @@ type TrackingSummary = {
   itemCount: number;
   estimatedFeePence: number;
   timeline: TimelineStep[];
+  statusEvents?: Array<{ id: string; actor: string; toStatus: string; note?: string | null; createdAt: string }>;
   quote?: DeliveryQuote | null;
 };
 
@@ -77,9 +79,9 @@ export function TrackingClient({ orderId }: { orderId: string }) {
                 Back to Doorin5
               </Link>
               <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl">Customer tracking</h1>
-              <p className="mt-2 w-[calc(100vw-4rem)] text-sm leading-6 text-slate-300 sm:w-auto sm:max-w-2xl sm:text-base">A readable timeline for the live demo order and any locally created requests.</p>
+              <p className="mt-2 w-[calc(100vw-4rem)] text-sm leading-6 text-slate-300 sm:w-auto sm:max-w-2xl sm:text-base">A readable lifecycle timeline for persisted orders and local fallback walkthroughs.</p>
             </div>
-            <DemoModePill label="Pilot tracking" />
+            <PilotModePill label={summary?.mode === 'local_fallback' ? 'Local fallback tracking' : 'Pilot tracking'} />
           </div>
         </div>
 
@@ -119,7 +121,7 @@ export function TrackingClient({ orderId }: { orderId: string }) {
                 <div className="mt-6 rounded-2xl bg-[#241124] p-5 text-[#fff8ec]">
                   <p className="text-sm font-black uppercase tracking-wide text-[#f1c979]">Estimated delivery fee</p>
                   <p className="mt-1 text-3xl font-black">{formatMoney(summary.estimatedFeePence)}</p>
-                  <p className="mt-3 text-sm leading-6 text-[#f8ead5]">Pilot fee shown for locally created demo orders.</p>
+                  <p className="mt-3 text-sm leading-6 text-[#f8ead5]">Pilot fee shown for this order. Local fallback orders are temporary and may reset.</p>
                 </div>
               )}
 
@@ -135,6 +137,21 @@ export function TrackingClient({ orderId }: { orderId: string }) {
               <div className="mt-7">
                 <Timeline steps={summary.timeline} />
               </div>
+
+              {summary.statusEvents?.length ? (
+                <div className="mt-6 rounded-lg bg-gray-50 p-4">
+                  <p className="text-sm font-black uppercase tracking-wide text-gray-500">Persisted status events</p>
+                  <ul className="mt-3 space-y-2 text-sm">
+                    {summary.statusEvents.map((event) => (
+                      <li key={event.id} className="rounded-lg bg-white p-3">
+                        <span className="font-black">{event.toStatus}</span>
+                        <span className="text-gray-600"> by {event.actor}</span>
+                        {event.note ? <span className="block text-gray-600">{event.note}</span> : null}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
 
               {summary.ageCheckRequired && (
                 <p className="mt-5 rounded-lg bg-amber-50 p-4 text-sm font-bold text-amber-900">

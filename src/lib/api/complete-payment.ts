@@ -1,9 +1,9 @@
-import { findDemoOrder } from "../mock-orders";
+import { findDemoOrder, saveLocalFallbackOrder } from "../mock-orders";
 import { completePayment } from "../payment-completion";
 
 export function completeDemoPaymentResponse(input: { orderId?: string; providerSessionId?: string; providerPaymentId?: string }) {
   const order = findDemoOrder(input.orderId ?? "demo-1001");
-  return completePayment({
+  const result = completePayment({
     order,
     provider: "local_fallback",
     providerSessionId: input.providerSessionId ?? `local_fallback_session_${order.id}`,
@@ -11,4 +11,11 @@ export function completeDemoPaymentResponse(input: { orderId?: string; providerS
     amountTotalPence: order.quote?.totalPence ?? order.estimatedFeePence,
     currency: "gbp",
   });
+  saveLocalFallbackOrder({
+    ...result.order,
+    paymentStatus: "paid",
+    status: "paid",
+    updatedAt: new Date().toISOString(),
+  });
+  return result;
 }

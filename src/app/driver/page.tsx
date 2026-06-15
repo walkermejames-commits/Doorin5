@@ -5,7 +5,7 @@ import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Camera, CheckCircle2, Clock, Loader2, MapPinned, PackageCheck, PoundSterling } from 'lucide-react';
 import { DeliveryOrder, formatMoney, nextStatuses, statusLabels } from '../../lib/local-delivery';
-import { DemoModePill } from '../../components/DemoModePill';
+import { PilotModePill } from '../../components/PilotModePill';
 import { PilotAccessGate } from '../../components/PilotAccessGate';
 
 type DriverOrder = DeliveryOrder & {
@@ -14,14 +14,14 @@ type DriverOrder = DeliveryOrder & {
 };
 
 type DriverPayload = {
-  mode: 'demo' | 'supabase';
+  mode: 'local_fallback' | 'supabase';
   orders: DriverOrder[];
   error?: string;
 };
 
 export default function DriverDashboard() {
   const [orders, setOrders] = useState<DriverOrder[]>([]);
-  const [mode, setMode] = useState<'demo' | 'supabase'>('demo');
+  const [mode, setMode] = useState<'local_fallback' | 'supabase'>('local_fallback');
   const [selectedProofOrder, setSelectedProofOrder] = useState('');
   const [proofNote, setProofNote] = useState('');
   const [recipientConfirmed, setRecipientConfirmed] = useState(false);
@@ -50,9 +50,9 @@ export default function DriverDashboard() {
       const response = await fetch('/api/driver/jobs', { cache: 'no-store' });
       const envelope = (await response.json()) as { data?: DriverPayload; error?: string };
       if (!response.ok) throw new Error(envelope.error ?? 'Could not load driver jobs.');
-      const payload = envelope.data ?? { mode: 'demo', orders: [] };
+      const payload = envelope.data ?? { mode: 'local_fallback', orders: [] };
       setOrders((payload.orders ?? []).map(addRouteHints));
-      setMode(payload.mode ?? 'demo');
+      setMode(payload.mode ?? 'local_fallback');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load driver jobs.');
     } finally {
@@ -174,7 +174,7 @@ export default function DriverDashboard() {
             <p className="mt-2 w-[calc(100vw-4rem)] text-sm leading-6 text-slate-300 sm:w-auto sm:max-w-2xl sm:text-base">Paid, FC-approved jobs only. No unpaid customer requests appear here.</p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <DemoModePill label={mode === 'supabase' ? 'Supabase live' : 'Local fallback driver board'} />
+            <PilotModePill label={mode === 'supabase' ? 'Supabase live' : 'Local fallback driver board'} />
             <Link href="/fc" className="rounded-lg border border-white/20 bg-white/10 px-4 py-3 text-sm font-black text-white hover:bg-white/18">
               FC view
             </Link>

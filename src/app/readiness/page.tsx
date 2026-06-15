@@ -3,12 +3,33 @@ import { AlertTriangle, CheckCircle2, XCircle } from "lucide-react";
 import { PageShell } from "../../components/ui/PageShell";
 import { SectionCard } from "../../components/ui/SectionCard";
 import { getHealthReport } from "../../lib/health";
+import { getPilotAudit } from "../../lib/pilot-audit";
 
 export default function ReadinessPage() {
   const health = getHealthReport();
+  const audit = getPilotAudit();
+  const bigStatus = health.blockers.length
+    ? "Blocked"
+    : health.localFallbackEnabled
+      ? "Functioning locally"
+      : health.paymentsReady && health.persistenceReady
+        ? "Pilot ready"
+        : "Needs setup";
 
   return (
     <PageShell eyebrow="Pilot readiness" title="Doorin5 pilot readiness" intro="A plain-English check of persistence, payments, driver workflow, local fallback and live-launch blockers.">
+      <SectionCard>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-black uppercase text-[#726456]">Big status</p>
+            <h2 className="mt-1 text-4xl font-black text-[#241124]">{bigStatus}</h2>
+          </div>
+          <Link href="/api/pilot/audit" className="rounded-xl border border-[#d8cdbd] bg-white px-5 py-3 text-center font-black">
+            Open audit JSON
+          </Link>
+        </div>
+      </SectionCard>
+
       <div className="grid gap-6 lg:grid-cols-[1fr_0.74fr]">
         <SectionCard title="Runtime state">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -30,6 +51,55 @@ export default function ReadinessPage() {
           </div>
         </SectionCard>
 
+        <SectionCard title="What works now">
+          <Checklist
+            items={[
+              ["App boots", audit.appBoots],
+              ["Order creation path", audit.orderCreationReady],
+              ["Checkout handoff", audit.checkoutReady],
+              ["Tracking page", audit.trackingReady],
+              ["FC dispatch workflow", audit.fcDispatchReady],
+              ["Driver workflow", audit.driverWorkflowReady],
+              ["Restricted item verification", audit.restrictedItemVerificationReady],
+            ]}
+          />
+        </SectionCard>
+
+        <SectionCard title="Local fallback only">
+          <List
+            items={health.localFallbackEnabled ? [
+              "Orders are temporary in local fallback and may reset.",
+              "Payment is a test payment, not a live paid order.",
+              "Driver and FC data is suitable for walkthroughs, not operations.",
+            ] : []}
+            empty="Local fallback is off because persistence is configured."
+          />
+        </SectionCard>
+
+        <SectionCard title="Needs Supabase">
+          <List
+            items={health.persistenceReady ? [] : [
+              "Set NEXT_PUBLIC_SUPABASE_URL.",
+              "Set NEXT_PUBLIC_SUPABASE_ANON_KEY.",
+              "Set SUPABASE_SERVICE_ROLE_KEY.",
+              "Run supabase/schema.sql and seed data for the pilot tables.",
+            ]}
+            empty="Supabase persistence env vars are present."
+          />
+        </SectionCard>
+
+        <SectionCard title="Needs Stripe">
+          <List
+            items={health.stripeReady ? [] : [
+              "Set STRIPE_SECRET_KEY.",
+              "Set NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY or equivalent public Stripe key.",
+              "Set STRIPE_WEBHOOK_SECRET from Stripe CLI or the deployed webhook.",
+              "Verify checkout.session.completed updates the order to paid.",
+            ]}
+            empty="Stripe checkout and webhook env vars are present."
+          />
+        </SectionCard>
+
         <SectionCard title="Missing env vars">
           <List items={health.missingEnvVars} empty="No missing env vars reported." />
         </SectionCard>
@@ -38,6 +108,19 @@ export default function ReadinessPage() {
         </SectionCard>
       </div>
     </PageShell>
+  );
+}
+
+function Checklist({ items }: { items: Array<[string, boolean]> }) {
+  return (
+    <ul className="space-y-3">
+      {items.map(([label, good]) => (
+        <li key={label} className="flex items-center gap-3 rounded-2xl bg-[#fffaf1] p-4 text-sm font-black text-[#241124]">
+          {good ? <CheckCircle2 className="text-[#0f6b4f]" size={18} /> : <XCircle className="text-red-700" size={18} />}
+          {label}
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -165,7 +165,7 @@ export default function OrderPage() {
     return (
       <PageShell eyebrow="Pilot checkout handoff" title="Your Doorin5 request is ready for payment." intro="Stripe is used when configured. Without secrets, Doorin5 runs a local fallback test payment so the pilot flow remains safe to show.">
         <div className="grid gap-6 lg:grid-cols-[1fr_0.44fr]">
-          <SectionCard title="Payment panel" intro="Pay the delivery fee to unlock FC dispatch and driver progress in the demo loop.">
+          <SectionCard title="Payment panel" intro="Pay the delivery fee to unlock FC dispatch and driver progress in the pilot loop.">
             <div className="space-y-5">
               <div className="rounded-2xl bg-[#e8f4ed] p-4">
                 <p className="text-xs font-black uppercase text-[#0f6b4f]">Created order ID</p>
@@ -225,7 +225,7 @@ export default function OrderPage() {
 
           <SectionCard title="Still want the FC quote path?">
             <p className="text-sm leading-6 text-[#726456]">
-              The quote page remains available for the FC-led flow. For a quick investor or friend demo, the payment panel lets you move straight into dispatch and driver tracking.
+              The quote page remains available for the FC-led flow. For a quick investor or friend walkthrough, the payment panel lets you move straight into dispatch and driver tracking.
             </p>
             <ActionButton href={`/quote/${createdOrder.id}`} tone="ghost" className="mt-4 w-full">
               Open quote page <Sparkles size={18} />

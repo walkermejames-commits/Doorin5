@@ -1,6 +1,7 @@
 import { buildDraftOrder, validateOrderInput } from "../../../lib/order-actions";
 import { jsonError, jsonOk } from "../../../lib/http";
 import { isDemoMode } from "../../../lib/demo-mode";
+import { saveLocalFallbackOrder } from "../../../lib/mock-orders";
 import { createOrderWithItems } from "../../../lib/order-repository";
 
 export async function POST(request: Request) {
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
   }
 
   if (isDemoMode()) {
-    const order = buildDraftOrder(body);
+    const order = saveLocalFallbackOrder(buildDraftOrder(body));
     return jsonOk({ mode: "local_fallback", order }, { status: 201 });
   }
 

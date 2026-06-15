@@ -10,8 +10,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ ord
 
   if (isDemoMode()) {
     const order = findDemoOrder(orderId);
-    if (action === "start_review") return jsonOk({ mode: "demo", order: { ...order, status: "fc_reviewing" } });
-    if (action === "cancel") return jsonOk({ mode: "demo", order: { ...order, status: "cancelled" } });
+    if (action === "start_review") return jsonOk({ mode: "local_fallback", order: { ...order, status: "fc_reviewing" } });
+    if (action === "cancel") return jsonOk({ mode: "local_fallback", order: { ...order, status: "cancelled" } });
     return jsonError("Unsupported FC action.", 400);
   }
 

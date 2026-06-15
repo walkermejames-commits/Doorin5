@@ -2,19 +2,20 @@ import { operationsSummaryResponse } from "../../../../lib/api/operations-summar
 import { isDemoMode } from "../../../../lib/demo-mode";
 import { jsonError, jsonOk } from "../../../../lib/http";
 import { demoDrivers } from "../../../../lib/mock-drivers";
-import { demoOrders } from "../../../../lib/mock-orders";
+import { listLocalFallbackOrders } from "../../../../lib/mock-orders";
 import { getOperationsSummary } from "../../../../lib/operations-board";
 import { listDriverProfiles, listOperationalOrders } from "../../../../lib/order-repository";
 
 export async function GET() {
   if (isDemoMode()) {
     const summary = operationsSummaryResponse();
+    const orders = listLocalFallbackOrders();
     return jsonOk({
-      mode: "demo",
+      mode: "local_fallback",
       summary,
-      orders: demoOrders,
+      orders,
       drivers: demoDrivers,
-      queues: buildQueues(demoOrders),
+      queues: buildQueues(orders),
     });
   }
 

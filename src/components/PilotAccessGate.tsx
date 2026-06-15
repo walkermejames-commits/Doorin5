@@ -54,7 +54,7 @@ export function PilotAccessGate({ role, children }: { role: PilotRole; children:
         <LockKeyhole className="text-[#0f6b4f]" size={30} />
         <h1 className="mt-4 text-2xl font-black">{roleLabels[role]} access</h1>
         <p className="mt-2 text-sm leading-6 text-[#726456]">
-          Enter the pilot access code for this browser session. This is intentionally light auth for the MVP demo.
+          Enter the pilot access code for this browser session. This is intentionally light auth for the MVP pilot.
         </p>
         {showDemoHint && <p className="mt-4 rounded-xl bg-[#fff2d5] p-3 text-sm font-black text-[#7a4f00]">{demoHints[role]}</p>}
         <form onSubmit={submit} className="mt-5 space-y-4">

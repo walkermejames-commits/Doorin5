@@ -1,7 +1,7 @@
 import { assignDemoDriverResponse } from "../../../lib/api/assign-driver";
 import { isDemoMode } from "../../../lib/demo-mode";
 import { jsonError, jsonOk } from "../../../lib/http";
-import { findDemoOrder } from "../../../lib/mock-orders";
+import { findDemoOrder, saveLocalFallbackOrder } from "../../../lib/mock-orders";
 import { assignDriverToOrder } from "../../../lib/order-repository";
 
 export async function POST(request: Request) {
@@ -13,7 +13,9 @@ export async function POST(request: Request) {
       if (order.status !== "paid" || !["paid", "mock_paid"].includes(order.paymentStatus ?? "unpaid")) {
         return jsonError("Only paid orders can be assigned to a driver.", 400);
       }
-      return jsonOk({ mode: "local_fallback", ...assignDemoDriverResponse(body) }, { status: 201 });
+      const result = assignDemoDriverResponse(body);
+      saveLocalFallbackOrder(result.order);
+      return jsonOk({ mode: "local_fallback", ...result }, { status: 201 });
     }
 
     const order = await assignDriverToOrder({

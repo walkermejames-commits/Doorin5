@@ -26,7 +26,7 @@ export function validateOrderInput(input: CreateOrderInput) {
   if (!input.pickupHint?.trim() && !input.pickupAddress?.trim()) errors.push("Pickup details are required.");
   if (!input.dropoffAddress?.trim()) errors.push("Dropoff address is required.");
   if (!input.postcode?.trim()) errors.push("Postcode is required.");
-  if (input.postcode?.trim() && !isLikelyServiceArea(input.postcode)) errors.push("Postcode is outside the first demo service area.");
+  if (input.postcode?.trim() && !isLikelyServiceArea(input.postcode)) errors.push("Postcode is outside the first pilot service area.");
   if (!input.items?.length) errors.push("At least one item is required.");
   for (const item of input.items ?? []) {
     if (!item.name?.trim()) errors.push("Each item needs a name.");

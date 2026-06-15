@@ -4,6 +4,8 @@ import { getRuntimeConfig } from '../src/lib/runtime-config';
 import { buildRequestOrder, progressStatus } from '../src/lib/order-actions';
 import { estimateDeliveryFee, isLikelyServiceArea, nextStatuses } from '../src/lib/local-delivery';
 import { POST as checkoutPost } from '../src/app/api/checkout/route';
+import { POST as completeTestPost } from '../src/app/api/payments/complete-test/route';
+import { getPilotAudit } from '../src/lib/pilot-audit';
 
 async function main() {
 const config = getRuntimeConfig();
@@ -64,6 +66,13 @@ assert.equal(missingConfig.stripeReady, false);
 assert.equal(missingConfig.demoMode, true);
 assert.equal(missingConfig.localFallbackEnabled, true);
 assert.ok(missingConfig.missingEnvVars.length >= 6);
+const audit = getPilotAudit();
+assert.equal(typeof audit.appBoots, 'boolean');
+assert.equal(typeof audit.orderCreationReady, 'boolean');
+assert.equal(typeof audit.checkoutReady, 'boolean');
+assert.equal(typeof audit.trackingReady, 'boolean');
+assert.equal(typeof audit.restrictedItemVerificationReady, 'boolean');
+assert.equal(typeof audit.nextAction, 'string');
 for (const [key, value] of previousEnv) {
   if (value === undefined) delete process.env[key];
   else process.env[key] = value;
@@ -75,13 +84,14 @@ const customerFacingFiles = [
   'src/app/driver/page.tsx',
   'src/app/track/[orderId]/TrackingClient.tsx',
   'src/components/HomePage.tsx',
-  'src/components/DemoModePill.tsx',
+  'src/components/PilotModePill.tsx',
   'src/components/PilotAccessGate.tsx',
 ];
 for (const file of customerFacingFiles) {
   const text = readFileSync(file, 'utf8');
   assert.ok(!/\bmock\b/i.test(text), `${file} contains user-facing mock wording`);
   assert.ok(!/demo payment|demo checkout/i.test(text), `${file} contains old demo payment wording`);
+  assert.ok(!/demo flow|demo mode/i.test(text), `${file} contains old demo-mode wording`);
 }
 
 const ordersRoute = readFileSync('src/app/api/orders/route.ts', 'utf8');
@@ -101,10 +111,24 @@ assert.equal(checkoutResponse.status, 201);
 assert.equal(checkoutJson.data.provider, 'local_fallback');
 assert.equal(checkoutJson.data.mode, 'local_fallback');
 assert.ok(checkoutJson.data.amountTotalPence > 0);
+const completeTestResponse = await completeTestPost(
+  new Request('http://localhost/api/payments/complete-test', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ orderId: 'demo-1002', providerSessionId: 'local_fallback_smoke' }),
+  })
+);
+const completeTestJson = await completeTestResponse.json();
+assert.equal(completeTestResponse.status, 201);
+assert.equal(completeTestJson.data.mode, 'local_fallback');
 for (const [key, value] of previousEnv) {
   if (value === undefined) delete process.env[key];
   else process.env[key] = value;
 }
+
+const completeRoute = readFileSync('src/app/api/driver/complete/route.ts', 'utf8');
+assert.ok(completeRoute.includes('hasCompletedAgeCheck'));
+assert.ok(completeRoute.includes('/api/driver/verify'));
 
 console.log('Pilot-ready smoke test passed:', {
   deploymentMode: config.deploymentMode,

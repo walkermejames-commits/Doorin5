@@ -3,7 +3,7 @@
 import { Bike, ClipboardList, Home, MapPinned, PackageCheck, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { DemoModePill } from './DemoModePill';
+import { PilotModePill } from './PilotModePill';
 
 const links = [
   { href: '/', label: 'Home', icon: Home },
@@ -53,7 +53,7 @@ export function AppNav() {
         </div>
 
         <div className="hidden lg:block">
-          <DemoModePill label="Local demo" />
+          <PilotModePill label="Local fallback" />
         </div>
       </nav>
     </header>

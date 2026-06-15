@@ -40,6 +40,8 @@ npm run smoke:pilot
 npm run dev
 ```
 
+Open `http://localhost:3000/readiness` before a walkthrough. It shows whether the app is functioning locally, pilot ready with persistence/payments, or blocked for live launch.
+
 ## Supabase setup
 
 Run these files in the Supabase SQL editor:
@@ -77,13 +79,14 @@ Copy the `whsec_...` value into `.env.local` as `STRIPE_WEBHOOK_SECRET`, use Str
 
 - `GET /api/suitcase` - report deployment/config readiness
 - `GET /api/readiness` - report app health, mode, warnings, and env checks
+- `GET /api/pilot/audit` - machine-readable pilot readiness checklist
 - `POST /api/link` - create secure customer link and share text
 - `POST /api/orders` - create a local delivery order
 - `POST /api/checkout` - create Stripe Checkout or a local fallback sandbox checkout
 - `POST /api/payments/complete-test` - complete a local fallback or explicit Stripe test payment
 - `POST /api/complete-demo` - deprecated compatibility wrapper for test payment completion
 - `POST /api/dispatch` - assign a driver
-- `GET /api/driver/jobs` - list demo or Supabase driver jobs
+- `GET /api/driver/jobs` - list local fallback or Supabase driver jobs
 - `GET /api/operations/summary` - show FC-style job summary
 - `POST /api/driver/progress` - move an order to the next driver status
 - `POST /api/driver/complete` - save completion details
@@ -97,6 +100,18 @@ See:
 ```bash
 docs/DEMO_SETUP.md
 ```
+
+## First pilot test script
+
+1. Open `/readiness` and confirm the big status.
+2. Open `/order`, create a customer request, and note the order ID.
+3. Click **Pay delivery fee**.
+4. In local fallback, complete the test payment. With Stripe configured, complete Stripe Checkout and let the webhook mark the order paid.
+5. Open `/track/[orderId]` and confirm the lifecycle is visible.
+6. Open `/fc`, unlock with the pilot access code, and dispatch the paid order.
+7. Open `/driver`, accept the job, progress through collection and delivery, then save proof.
+8. For restricted items, complete the ID check before proof of delivery.
+9. Re-open tracking and confirm the order reaches completed.
 
 ## Live paid launch blockers
 
@@ -112,4 +127,4 @@ Before taking live orders, the app still needs:
 
 ## First commercial goal
 
-Use the demo to pitch one local takeaway, shop, or independent driver workflow. The first milestone is not national scale. The first milestone is one real local business saying yes.
+Use the pilot walkthrough to pitch one local takeaway, shop, or independent driver workflow. The first milestone is not national scale. The first milestone is one real local business saying yes.

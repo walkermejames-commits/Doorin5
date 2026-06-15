@@ -23,7 +23,7 @@ export const demoQuotes: DeliveryQuote[] = [
     deliveryFeePence: 799,
     serviceFeePence: 200,
     totalPence: 3898,
-    fcNotes: "Paid demo job. Driver must check ID before handing over the wine.",
+    fcNotes: "Paid local fallback job. Driver must check ID before handing over the wine.",
     quoteStatus: "accepted",
     expiresAt: soon,
     createdAt: now,
@@ -48,7 +48,7 @@ export const demoOrders: DeliveryOrder[] = [
     id: "demo-1001",
     customerName: "Mr Tibbs",
     customerPhone: "07593 331380",
-    customerEmail: "demo@doorin5.local",
+    customerEmail: "fallback@doorin5.local",
     pickupHint: "Any local shop with decent tea bags and milk",
     pickupAddress: "Camden Road or nearby",
     dropoffAddress: "The Pantiles, Tunbridge Wells",
@@ -121,22 +121,42 @@ export const demoOrders: DeliveryOrder[] = [
   },
 ];
 
+const localFallbackOrders: DeliveryOrder[] = [];
+
+export function saveLocalFallbackOrder(order: DeliveryOrder) {
+  const index = localFallbackOrders.findIndex((item) => item.id === order.id);
+  if (index >= 0) localFallbackOrders.splice(index, 1, order);
+  else localFallbackOrders.unshift(order);
+  return order;
+}
+
+export function updateLocalFallbackOrder(orderId: string, patch: Partial<DeliveryOrder> | ((order: DeliveryOrder) => DeliveryOrder)) {
+  const current = findDemoOrder(orderId);
+  const next = typeof patch === "function" ? patch(current) : { ...current, ...patch, updatedAt: new Date().toISOString() };
+  return saveLocalFallbackOrder(next);
+}
+
+export function listLocalFallbackOrders() {
+  const localIds = new Set(localFallbackOrders.map((order) => order.id));
+  return [...localFallbackOrders, ...demoOrders.filter((order) => !localIds.has(order.id))];
+}
+
 export function findDemoOrder(id: string) {
-  const existing = demoOrders.find((order) => order.id === id);
+  const existing = localFallbackOrders.find((order) => order.id === id) ?? demoOrders.find((order) => order.id === id);
   if (existing) return existing;
 
   return {
     ...demoOrders[0],
     id,
-    customerName: "Demo customer",
+    customerName: "Fallback customer",
     pickupHint: "Local Tunbridge Wells pickup",
     pickupAddress: "Tunbridge Wells high street",
-    dropoffAddress: "Demo dropoff address",
+    dropoffAddress: "Fallback dropoff address",
     postcode: "TN1 1AA",
     dropoffPostcode: "TN1 1AA",
     urgency: "ASAP",
-    notes: "Demo fallback for a locally created order.",
-    items: [{ name: "Demo convenience item", quantity: 1 }],
+    notes: "Local fallback for a locally created order.",
+    items: [{ name: "Fallback convenience item", quantity: 1 }],
     status: "request_submitted" as const,
     paymentStatus: "unpaid" as const,
     estimatedFeePence: 599,
@@ -150,5 +170,5 @@ export function findDemoOrder(id: string) {
 }
 
 export function findDemoQuote(orderId: string) {
-  return demoQuotes.find((quote) => quote.orderId === orderId) ?? findDemoOrder(orderId).quote ?? null;
+  return findDemoOrder(orderId).quote ?? demoQuotes.find((quote) => quote.orderId === orderId) ?? null;
 }

@@ -72,6 +72,15 @@ type SupabaseDriverRow = {
   active_jobs?: number | null;
 };
 
+export type StatusEventSummary = {
+  id: string;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  actor: string;
+  note?: string | null;
+  createdAt: string;
+};
+
 export type QuoteInput = {
   orderId: string;
   itemEstimatePence: number;
@@ -222,6 +231,25 @@ export async function getOrderById(orderId: string) {
   const { data, error } = await supabase.from("delivery_orders").select(orderSelect).eq("id", orderId).single();
   if (error) throw error;
   return mapSupabaseOrder(data as SupabaseOrderRow);
+}
+
+export async function listOrderStatusEvents(orderId: string): Promise<StatusEventSummary[]> {
+  const supabase = createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("delivery_status_events")
+    .select("id, from_status, to_status, actor, note, created_at")
+    .eq("order_id", orderId)
+    .order("created_at", { ascending: true });
+
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    id: String(row.id),
+    fromStatus: (row.from_status ?? null) as OrderStatus | null,
+    toStatus: row.to_status as OrderStatus,
+    actor: String(row.actor),
+    note: row.note ?? null,
+    createdAt: String(row.created_at),
+  }));
 }
 
 export async function listOperationalOrders() {

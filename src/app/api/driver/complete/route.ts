@@ -1,7 +1,7 @@
 import { buildDeliveryProof, validateDeliveryProof } from "../../../../lib/delivery-proof";
 import { isDemoMode } from "../../../../lib/demo-mode";
 import { jsonError, jsonOk } from "../../../../lib/http";
-import { findDemoOrder } from "../../../../lib/mock-orders";
+import { findDemoOrder, updateLocalFallbackOrder } from "../../../../lib/mock-orders";
 import { completeDeliveryInSupabase, getOrderById, hasCompletedAgeCheck } from "../../../../lib/order-repository";
 
 export async function POST(request: Request) {
@@ -26,7 +26,9 @@ export async function POST(request: Request) {
   }
 
   if (demoMode) {
-    return jsonOk({ mode: "local_fallback", ...buildDeliveryProof(body) }, { status: 201 });
+    const proof = buildDeliveryProof(body);
+    const order = updateLocalFallbackOrder(body.orderId, { status: "completed", completedAt: new Date().toISOString() });
+    return jsonOk({ mode: "local_fallback", ...proof, order }, { status: 201 });
   }
 
   try {

@@ -1,4 +1,4 @@
-import { demoOrders } from "../../../../lib/mock-orders";
+import { listLocalFallbackOrders } from "../../../../lib/mock-orders";
 import { getDriverDashboardRows } from "../../../../lib/demo-dashboard";
 import { jsonError, jsonOk } from "../../../../lib/http";
 import { isDemoMode } from "../../../../lib/demo-mode";
@@ -6,11 +6,11 @@ import { listDriverJobs, listDriverProfiles } from "../../../../lib/order-reposi
 
 export async function GET(request: Request) {
   if (isDemoMode()) {
-    const driverVisibleOrders = demoOrders.filter(
+    const driverVisibleOrders = listLocalFallbackOrders().filter(
       (order) => order.paymentStatus === "paid" && ["assigned", "accepted", "shopping", "collected", "en_route", "delivered"].includes(order.status)
     );
     return jsonOk({
-      mode: "demo",
+      mode: "local_fallback",
       orders: driverVisibleOrders,
       dashboard: getDriverDashboardRows(),
     });

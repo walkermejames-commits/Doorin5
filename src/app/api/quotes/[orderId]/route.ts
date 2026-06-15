@@ -7,7 +7,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ord
   const { orderId } = await params;
 
   if (isDemoMode()) {
-    return jsonOk({ mode: "demo", order: findDemoOrder(orderId), quote: findDemoQuote(orderId) });
+    return jsonOk({ mode: "local_fallback", order: findDemoOrder(orderId), quote: findDemoQuote(orderId) });
   }
 
   try {
@@ -40,17 +40,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ ord
         deliveryFeePence,
         serviceFeePence,
         totalPence: itemEstimatePence + deliveryFeePence + serviceFeePence,
-        fcNotes: body.fcNotes ?? "Demo quote prepared by FC.",
+        fcNotes: body.fcNotes ?? "Pilot quote prepared by FC.",
         quoteStatus: "sent",
         expiresAt: body.expiresAt ?? new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         createdAt: new Date().toISOString(),
       };
-      return jsonOk({ mode: "demo", order: { ...order, status: "quote_sent", quote: demoQuote }, quote: demoQuote });
+      return jsonOk({ mode: "local_fallback", order: { ...order, status: "quote_sent", quote: demoQuote }, quote: demoQuote });
     }
 
     if (action === "accept") {
       return jsonOk({
-        mode: "demo",
+        mode: "local_fallback",
         order: { ...order, status: "payment_pending", paymentStatus: "pending", quote: quote ? { ...quote, quoteStatus: "accepted" } : quote },
         quote: quote ? { ...quote, quoteStatus: "accepted" } : quote,
       });
@@ -58,13 +58,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ ord
 
     if (action === "reject") {
       return jsonOk({
-        mode: "demo",
+        mode: "local_fallback",
         order: { ...order, status: "quote_rejected", quote: quote ? { ...quote, quoteStatus: "rejected" } : quote },
         quote: quote ? { ...quote, quoteStatus: "rejected" } : quote,
       });
     }
 
-    return jsonOk({ mode: "demo", order, quote });
+    return jsonOk({ mode: "local_fallback", order, quote });
   }
 
   try {

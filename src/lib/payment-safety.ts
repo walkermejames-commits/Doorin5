@@ -25,6 +25,7 @@ export function assertCanStartCheckout(order: PayableOrder) {
 }
 
 export function markPaymentCompleteStatus(status: OrderStatus): OrderStatus {
+  if (status === "request_submitted" || status === "fc_reviewing" || status === "quote_sent") return "paid";
   if (status === "quote_accepted" || status === "payment_pending") return "paid";
   return status;
 }

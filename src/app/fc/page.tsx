@@ -13,7 +13,7 @@ import { SectionCard } from "../../components/ui/SectionCard";
 import { StatusPill } from "../../components/ui/StatusPill";
 
 type FcOrder = DeliveryOrder & { exception?: string };
-type OperationsPayload = { mode: "demo" | "supabase"; orders: FcOrder[]; drivers: DriverProfile[] };
+type OperationsPayload = { mode: "local_fallback" | "supabase"; orders: FcOrder[]; drivers: DriverProfile[] };
 type QuoteDraft = { itemEstimatePence: string; deliveryFeePence: string; serviceFeePence: string; fcNotes: string; expiresInMinutes: string };
 
 const defaultQuote: QuoteDraft = { itemEstimatePence: "1800", deliveryFeePence: "699", serviceFeePence: "150", fcNotes: "", expiresInMinutes: "30" };
@@ -21,7 +21,7 @@ const defaultQuote: QuoteDraft = { itemEstimatePence: "1800", deliveryFeePence: 
 export default function FcDashboard() {
   const [orders, setOrders] = useState<FcOrder[]>([]);
   const [drivers, setDrivers] = useState<DriverProfile[]>([]);
-  const [mode, setMode] = useState<"demo" | "supabase">("demo");
+  const [mode, setMode] = useState<"local_fallback" | "supabase">("local_fallback");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
@@ -39,10 +39,10 @@ export default function FcDashboard() {
       const response = await fetch("/api/operations/summary", { cache: "no-store" });
       const envelope = (await response.json()) as { data?: OperationsPayload; error?: string };
       if (!response.ok) throw new Error(envelope.error ?? "Could not load FC dashboard.");
-      const payload = envelope.data ?? { mode: "demo", orders: [], drivers: [] };
+      const payload = envelope.data ?? { mode: "local_fallback", orders: [], drivers: [] };
       setOrders((payload.orders ?? []).map((order) => ({ ...order, exception: order.ageCheckRequired ? "ID check required" : undefined })));
       setDrivers(payload.drivers ?? []);
-      setMode(payload.mode ?? "demo");
+      setMode(payload.mode ?? "local_fallback");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load FC dashboard.");
     } finally {
@@ -261,12 +261,12 @@ function OrderList({ orders, empty }: { orders: FcOrder[]; empty: string }) {
   return <div className="space-y-3">{orders.length ? orders.map((order) => <OrderCard key={order.id} order={order} />) : <Empty label={empty} />}</div>;
 }
 
-function isPaidForDispatch(order: FcOrder, mode: "demo" | "supabase") {
-  return order.paymentStatus === "paid" || (mode === "demo" && order.paymentStatus === "mock_paid");
+function isPaidForDispatch(order: FcOrder, mode: "local_fallback" | "supabase") {
+  return order.paymentStatus === "paid" || (mode === "local_fallback" && order.paymentStatus === "mock_paid");
 }
 
-function isLocalFallbackDispatchable(order: FcOrder, mode: "demo" | "supabase") {
-  return mode === "demo" && order.status === "paid" && order.paymentStatus === "mock_paid" && !order.driverId && !order.driverName;
+function isLocalFallbackDispatchable(order: FcOrder, mode: "local_fallback" | "supabase") {
+  return mode === "local_fallback" && order.status === "paid" && order.paymentStatus === "mock_paid" && !order.driverId && !order.driverName;
 }
 
 function paymentLabel(status?: string) {

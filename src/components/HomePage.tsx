@@ -36,7 +36,7 @@ export default function HomePage() {
                 Start a request <ArrowRight size={18} />
               </ActionButton>
               <ActionButton href="/quote/demo-1001" tone="ghost" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
-                View demo quote <Sparkles size={18} />
+                View sample quote <Sparkles size={18} />
               </ActionButton>
               <ActionButton href="/readiness" tone="ghost" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
                 Pilot readiness <BadgeCheck size={18} />
@@ -92,9 +92,9 @@ export default function HomePage() {
             Open FC board <PackageCheck size={18} />
           </ActionButton>
         </SectionCard>
-        <SectionCard title="Show live customer tracking" intro="A paid assigned demo job is ready at demo-1002.">
+        <SectionCard title="Show live customer tracking" intro="A paid assigned sample job is ready for the walkthrough.">
           <ActionButton href="/track/demo-1002" tone="primary">
-            Track demo order <Route size={18} />
+            Track sample order <Route size={18} />
           </ActionButton>
         </SectionCard>
       </section>

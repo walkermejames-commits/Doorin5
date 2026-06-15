@@ -3,6 +3,7 @@ import { isDemoMode } from "../../../../lib/demo-mode";
 import { progressStatus } from "../../../../lib/order-actions";
 import { jsonError, jsonOk } from "../../../../lib/http";
 import { progressOrderInSupabase } from "../../../../lib/order-repository";
+import { updateLocalFallbackOrder } from "../../../../lib/mock-orders";
 
 export async function POST(request: Request) {
   const body = await request.json();
@@ -14,11 +15,13 @@ export async function POST(request: Request) {
   if (isDemoMode()) {
     const nextStatus = progressStatus(body.status);
     const event = buildStatusEvent(body.orderId, body.status);
+    const order = updateLocalFallbackOrder(body.orderId, { status: nextStatus });
 
     return jsonOk({
-      mode: "demo",
+      mode: "local_fallback",
       orderId: body.orderId,
       status: nextStatus,
+      order,
       event,
     });
   }

@@ -9,7 +9,7 @@ import { SectionCard } from "../../../components/ui/SectionCard";
 import { StatusPill } from "../../../components/ui/StatusPill";
 
 type QuotePayload = {
-  mode: "demo" | "supabase";
+  mode: "local_fallback" | "supabase";
   order: DeliveryOrder;
   quote: DeliveryQuote | null;
 };
@@ -55,7 +55,7 @@ export function QuoteClient({ orderId }: { orderId: string }) {
       if (!response.ok) throw new Error(envelope.error ?? "Quote could not be updated.");
       const nextPayload = envelope.data ?? envelope;
       setPayload((current) => ({
-        mode: nextPayload.mode ?? current?.mode ?? "demo",
+        mode: nextPayload.mode ?? current?.mode ?? "local_fallback",
         order: nextPayload.order,
         quote: nextPayload.quote ?? nextPayload.order?.quote ?? null,
       }));

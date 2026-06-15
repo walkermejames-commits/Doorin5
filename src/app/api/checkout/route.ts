@@ -36,7 +36,7 @@ export async function POST(request: Request) {
           deliveryFeePence: order.estimatedFeePence,
           serviceFeePence: 0,
           totalPence: order.estimatedFeePence,
-          fcNotes: "Pilot demo delivery fee. FC can still send a detailed quote for live operations.",
+          fcNotes: "Pilot delivery fee. FC can still send a detailed quote for live operations.",
           quoteStatus: "accepted",
           expiresAt: null,
           createdAt: new Date().toISOString(),

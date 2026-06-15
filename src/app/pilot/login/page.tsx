@@ -4,7 +4,7 @@ import { KeyRound } from 'lucide-react';
 import Link from 'next/link';
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { DemoModePill } from '../../../components/DemoModePill';
+import { PilotModePill } from '../../../components/PilotModePill';
 
 export default function PilotLoginPage() {
   const [code, setCode] = useState('');
@@ -45,10 +45,10 @@ export default function PilotLoginPage() {
               <p className="text-sm font-black uppercase tracking-wide text-green-700">Pilot access</p>
               <h1 className="mt-2 text-3xl font-black tracking-tight">Enter the pilot passcode</h1>
               <p className="mt-2 text-sm leading-6 text-gray-600">
-                Use the FC or driver demo code to enter the pilot dashboards.
+                Use the FC or driver local fallback code to enter the pilot dashboards.
               </p>
             </div>
-            <DemoModePill label="Access check" />
+            <PilotModePill label="Access check" />
           </div>
 
           <form onSubmit={submit} className="mt-6 space-y-4">
@@ -76,11 +76,11 @@ export default function PilotLoginPage() {
 
           <div className="mt-6 grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm sm:grid-cols-2">
             <div>
-              <p className="font-black text-gray-900">FC demo</p>
+              <p className="font-black text-gray-900">FC fallback</p>
               <code className="mt-1 block font-mono font-bold text-gray-700">fc-demo</code>
             </div>
             <div>
-              <p className="font-black text-gray-900">Driver demo</p>
+              <p className="font-black text-gray-900">Driver fallback</p>
               <code className="mt-1 block font-mono font-bold text-gray-700">driver-demo</code>
             </div>
           </div>
