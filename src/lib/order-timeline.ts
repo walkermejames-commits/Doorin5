@@ -29,6 +29,12 @@ export function getOrderPublicSummary(order: DeliveryOrder) {
     statusLabel: statusLabels[order.status],
     timeline: getOrderTimeline(order),
     ageCheckRequired: order.ageCheckRequired,
+    pickupHint: order.pickupHint,
+    dropoffAddress: order.dropoffAddress,
+    dropoffPostcode: order.dropoffPostcode ?? order.postcode,
+    driverName: order.driverName ?? null,
+    itemCount: order.items.reduce((total, item) => total + item.quantity, 0),
+    estimatedFeePence: order.estimatedFeePence,
     quote: order.quote ?? null,
   };
 }

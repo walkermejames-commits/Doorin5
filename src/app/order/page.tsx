@@ -2,8 +2,8 @@
 
 import type React from "react";
 import { useMemo, useState } from "react";
-import { ArrowRight, CheckCircle2, Plus, Sparkles, Trash2 } from "lucide-react";
-import { isLikelyServiceArea } from "../../lib/local-delivery";
+import { ArrowRight, CheckCircle2, CreditCard, Loader2, Plus, Route, Sparkles, Trash2 } from "lucide-react";
+import { DeliveryOrder, formatMoney, isLikelyServiceArea } from "../../lib/local-delivery";
 import { ActionButton } from "../../components/ui/ActionButton";
 import { PageShell } from "../../components/ui/PageShell";
 import { SectionCard } from "../../components/ui/SectionCard";
@@ -19,6 +19,15 @@ type ItemRow = {
 const blankItem: ItemRow = { name: "", quantity: 1, notes: "", ageRestricted: false };
 const urgencyOptions = ["ASAP", "Within 60 minutes", "Tonight", "Schedule with FC"];
 
+type CheckoutSession = {
+  provider: "stripe" | "mock";
+  sessionId?: string;
+  id?: string;
+  checkoutUrl?: string | null;
+  amountTotalPence: number;
+  status: string;
+};
+
 export default function OrderPage() {
   const [pickupHint, setPickupHint] = useState("");
   const [pickupAddress, setPickupAddress] = useState("");
@@ -31,8 +40,13 @@ export default function OrderPage() {
   const [customerEmail, setCustomerEmail] = useState("");
   const [deliveryNotes, setDeliveryNotes] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [paymentLoading, setPaymentLoading] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const [createdOrderId, setCreatedOrderId] = useState("");
+  const [checkoutError, setCheckoutError] = useState("");
+  const [createdOrder, setCreatedOrder] = useState<DeliveryOrder | null>(null);
+  const [checkoutSession, setCheckoutSession] = useState<CheckoutSession | null>(null);
+  const [paymentComplete, setPaymentComplete] = useState(false);
 
   const ageCheckRequired = items.some((item) => item.ageRestricted);
   const serviceAreaOk = postcode.trim().length === 0 || isLikelyServiceArea(postcode);
@@ -87,7 +101,7 @@ export default function OrderPage() {
         throw new Error(payload?.details?.join(" ") || payload?.errors?.join(" ") || payload?.error || "Request could not be created.");
       }
 
-      setCreatedOrderId(data.order?.id ?? "demo-order");
+      setCreatedOrder(data.order ?? null);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Request could not be created.");
     } finally {
@@ -95,27 +109,129 @@ export default function OrderPage() {
     }
   }
 
-  if (createdOrderId) {
+  async function startCheckout() {
+    if (!createdOrder) return;
+    setCheckoutLoading(true);
+    setCheckoutError("");
+
+    try {
+      const response = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: createdOrder.id }),
+      });
+      const payload = await response.json();
+      const data = payload.data ?? payload;
+      if (!response.ok) throw new Error(payload.error ?? data.error ?? "Checkout could not be created.");
+
+      if (data.checkoutUrl) {
+        window.location.href = data.checkoutUrl;
+        return;
+      }
+
+      setCheckoutSession(data);
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : "Checkout could not be created.");
+    } finally {
+      setCheckoutLoading(false);
+    }
+  }
+
+  async function completeDemoPayment() {
+    if (!createdOrder) return;
+    setPaymentLoading(true);
+    setCheckoutError("");
+
+    try {
+      const response = await fetch("/api/complete-demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId: createdOrder.id,
+          providerSessionId: checkoutSession?.sessionId ?? checkoutSession?.id ?? `mock_checkout_${createdOrder.id}`,
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error ?? "Demo payment could not be completed.");
+      setPaymentComplete(true);
+    } catch (error) {
+      setCheckoutError(error instanceof Error ? error.message : "Demo payment could not be completed.");
+    } finally {
+      setPaymentLoading(false);
+    }
+  }
+
+  if (createdOrder) {
     return (
-      <PageShell eyebrow="Request sent to FC" title="You will get a quote before you pay." intro="No payment has been taken yet. FC will review the request, price the items and delivery, then send a quote link for approval.">
-        <SectionCard>
-          <div className="text-center">
-            <CheckCircle2 className="mx-auto text-[#0f6b4f]" size={58} />
-            <h2 className="mt-4 text-3xl font-black">Request sent to FC</h2>
-            <p className="mx-auto mt-3 max-w-xl leading-7 text-[#726456]">
-              You will get a quote to approve before payment. The driver only sees this job after the quote is accepted and paid.
-            </p>
-            <p className="mx-auto mt-5 max-w-md rounded-2xl bg-[#e8f4ed] p-4 text-sm font-black text-[#0f6b4f]">Reference: {createdOrderId}</p>
-            <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-              <ActionButton href={`/quote/${createdOrderId}`} tone="primary">
-                Open quote page <Sparkles size={18} />
-              </ActionButton>
-              <ActionButton href="/fc" tone="ghost">
-                View FC board
-              </ActionButton>
+      <PageShell eyebrow="Demo checkout handoff" title="Your Doorin5 request is ready for pilot payment." intro="This keeps the browser demo moving end to end. Stripe is used when configured; otherwise Doorin5 shows a mock payment completion step.">
+        <div className="grid gap-6 lg:grid-cols-[1fr_0.44fr]">
+          <SectionCard title="Payment panel" intro="Pay the delivery fee to unlock FC dispatch and driver progress in the demo loop.">
+            <div className="space-y-5">
+              <div className="rounded-2xl bg-[#e8f4ed] p-4">
+                <p className="text-xs font-black uppercase text-[#0f6b4f]">Created order ID</p>
+                <p className="mt-1 break-all text-2xl font-black text-[#12382d]">{createdOrder.id}</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <MiniMetric label="Estimated delivery fee" value={formatMoney(createdOrder.estimatedFeePence)} />
+                <MiniMetric label="Payment status" value={paymentComplete ? "mock paid" : createdOrder.paymentStatus ?? "unpaid"} />
+                <MiniMetric label="Age check" value={createdOrder.ageCheckRequired ? "required" : "not needed"} />
+              </div>
+
+              {createdOrder.ageCheckRequired && (
+                <p className="rounded-2xl bg-[#fff2d5] p-4 text-sm font-black leading-6 text-[#7a4f00]">
+                  This order includes a restricted item. FC will keep it visible as an exception, and the driver cannot complete handover until ID is confirmed.
+                </p>
+              )}
+
+              {checkoutError && <p className="rounded-2xl bg-red-50 p-4 text-sm font-bold text-red-700">{checkoutError}</p>}
+
+              {!checkoutSession && !paymentComplete && (
+                <ActionButton onClick={startCheckout} disabled={checkoutLoading} tone="primary" className="w-full sm:w-fit">
+                  {checkoutLoading ? <Loader2 className="animate-spin" size={18} /> : <CreditCard size={18} />}
+                  Pay delivery fee
+                </ActionButton>
+              )}
+
+              {checkoutSession?.provider === "mock" && !paymentComplete && (
+                <div className="rounded-2xl border border-[#eadfce] bg-[#fffaf1] p-4">
+                  <p className="text-sm font-black text-[#241124]">Mock checkout is ready.</p>
+                  <p className="mt-2 text-sm leading-6 text-[#726456]">
+                    Stripe is not configured, so this local demo uses a safe mock payment step for {formatMoney(checkoutSession.amountTotalPence)}.
+                  </p>
+                  <ActionButton onClick={completeDemoPayment} disabled={paymentLoading} tone="dark" className="mt-4 w-full sm:w-fit">
+                    {paymentLoading ? <Loader2 className="animate-spin" size={18} /> : <CheckCircle2 size={18} />}
+                    Complete demo payment
+                  </ActionButton>
+                </div>
+              )}
+
+              {paymentComplete && (
+                <div className="rounded-2xl bg-[#e8f4ed] p-5">
+                  <p className="flex items-center gap-2 text-lg font-black text-[#0f6b4f]">
+                    <CheckCircle2 size={20} />
+                    Demo payment complete
+                  </p>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                    <ActionButton href="/fc" tone="primary">Open FC</ActionButton>
+                    <ActionButton href="/driver" tone="ghost">Open driver</ActionButton>
+                    <ActionButton href={`/track/${createdOrder.id}`} tone="ghost">
+                      Track order <Route size={16} />
+                    </ActionButton>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        </SectionCard>
+          </SectionCard>
+
+          <SectionCard title="Still want the FC quote path?">
+            <p className="text-sm leading-6 text-[#726456]">
+              The quote page remains available for the FC-led flow. For a quick investor or friend demo, the payment panel lets you move straight into dispatch and driver tracking.
+            </p>
+            <ActionButton href={`/quote/${createdOrder.id}`} tone="ghost" className="mt-4 w-full">
+              Open quote page <Sparkles size={18} />
+            </ActionButton>
+          </SectionCard>
+        </div>
       </PageShell>
     );
   }
@@ -187,6 +303,11 @@ export default function OrderPage() {
               </div>
             </div>
             {!serviceAreaOk && <p className="rounded-2xl bg-[#fff2d5] p-4 text-sm font-bold text-[#7a4f00]">Doorin5 is currently focused on TN1, TN2, TN3, TN4, TN9 and TN10.</p>}
+            {ageCheckRequired && (
+              <p className="rounded-2xl border border-[#f1c979] bg-[#fff2d5] p-4 text-sm font-black leading-6 text-[#7a4f00]">
+                Restricted item selected: the FC team will treat this as an exception, add ID-check handling to the fee, and the driver must confirm valid ID before completion.
+              </p>
+            )}
 
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Name">
@@ -224,11 +345,20 @@ export default function OrderPage() {
             <p className="text-sm leading-6 text-[#726456]">
               Premium local errand handling for Tunbridge Wells, Southborough, Rusthall, Pembury and nearby.
             </p>
-            {ageCheckRequired && <p className="mt-4 rounded-2xl bg-[#fff2d5] p-4 text-sm font-black text-[#7a4f00]">FC will include ID-check handling in the quote.</p>}
+            {ageCheckRequired && <p className="mt-4 rounded-2xl bg-[#fff2d5] p-4 text-sm font-black text-[#7a4f00]">ID check handling adds a pilot safety fee and must be verified by the driver.</p>}
           </SectionCard>
         </aside>
       </div>
     </PageShell>
+  );
+}
+
+function MiniMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-[#fffaf1] p-4">
+      <p className="text-xs font-black uppercase text-[#726456]">{label}</p>
+      <p className="mt-1 text-lg font-black text-[#241124]">{value}</p>
+    </div>
   );
 }
 

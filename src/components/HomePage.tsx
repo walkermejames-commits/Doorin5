@@ -1,4 +1,5 @@
 import { ArrowRight, BadgeCheck, Bike, ClipboardList, MapPin, PackageCheck, Route, Sparkles } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { serviceAreas } from "../lib/local-delivery";
 import { ActionButton } from "./ui/ActionButton";
@@ -15,7 +16,7 @@ export default function HomePage() {
   return (
     <main className="min-h-screen text-[#241124]">
       <section className="relative isolate overflow-hidden">
-        <img src="/pantiles-hero.jpg" alt="The Pantiles in Royal Tunbridge Wells" className="absolute inset-0 h-full w-full object-cover" />
+        <Image src="/pantiles-hero.jpg" alt="The Pantiles in Royal Tunbridge Wells" fill priority sizes="100vw" className="absolute inset-0 object-cover" />
         <div className="absolute inset-0 bg-gradient-to-r from-[#241124]/92 via-[#3a1737]/72 to-[#0f6b4f]/24" />
 
         <div className="relative mx-auto flex min-h-[74vh] max-w-7xl flex-col justify-end px-4 pb-10 pt-14 sm:px-6 lg:px-8">
@@ -36,6 +37,9 @@ export default function HomePage() {
               </ActionButton>
               <ActionButton href="/quote/demo-1001" tone="ghost" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
                 View demo quote <Sparkles size={18} />
+              </ActionButton>
+              <ActionButton href="/readiness" tone="ghost" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
+                Pilot readiness <BadgeCheck size={18} />
               </ActionButton>
             </div>
           </div>

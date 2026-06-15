@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Bike, CheckCircle2, Clock, Loader2, PackageCheck, PoundSterling, Send } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Bike, Clock, Loader2, PackageCheck, PoundSterling, Send, ShieldAlert } from "lucide-react";
 import { DeliveryOrder, formatMoney, isDispatchable, statusLabels } from "../../lib/local-delivery";
 import { DriverProfile } from "../../lib/driver-assignment";
+import { PilotAccessGate } from "../../components/PilotAccessGate";
 import { ActionButton } from "../../components/ui/ActionButton";
 import { MetricCard } from "../../components/ui/MetricCard";
 import { PageShell } from "../../components/ui/PageShell";
@@ -54,12 +56,11 @@ export default function FcDashboard() {
     const paidReady = orders.filter((order) => isDispatchable(order));
     const active = orders.filter((order) => ["assigned", "accepted", "shopping", "collected", "en_route", "delivered"].includes(order.status));
     const completed = orders.filter((order) => order.status === "completed");
-    return { newRequests, quoteSent, paidReady, active, completed };
+    const exceptions = orders.filter((order) => order.ageCheckRequired && !["completed", "cancelled"].includes(order.status));
+    return { newRequests, quoteSent, paidReady, active, completed, exceptions };
   }, [orders]);
 
   const revenue = orders.reduce((total, order) => total + (order.quote?.totalPence ?? 0), 0);
-  const activeDrivers = drivers.filter((driver) => driver.status === "active" || driver.status === "approved").length;
-
   async function fcAction(orderId: string, action: "start_review" | "cancel") {
     setBusy(`${action}:${orderId}`);
     setMessage("");
@@ -134,16 +135,27 @@ export default function FcDashboard() {
   }
 
   return (
-    <PageShell
-      eyebrow={mode === "supabase" ? "Supabase live" : "Demo FC board"}
-      title="FC control centre"
-      intro="Review customer requests, build quotes, wait for payment, then dispatch paid jobs to drivers."
-    >
+    <PilotAccessGate role="fc">
+      <PageShell
+        eyebrow={mode === "supabase" ? "Supabase live" : "Demo FC board"}
+        title="FC control centre"
+        intro="Review customer requests, build quotes, wait for payment, then dispatch paid jobs to drivers."
+      >
+      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#eadfce] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-sm font-black text-[#241124]">Pilot readiness</p>
+          <p className="text-sm text-[#726456]">Check env setup, demo mode, Stripe, Supabase and production blockers before showing the app.</p>
+        </div>
+        <Link href="/readiness" className="rounded-xl bg-[#241124] px-4 py-3 text-center text-sm font-black text-white">
+          Open readiness
+        </Link>
+      </div>
+
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="New requests" value={String(queues.newRequests.length)} icon={PackageCheck} />
         <MetricCard label="Paid dispatch" value={String(queues.paidReady.length)} icon={Bike} />
         <MetricCard label="Quote value" value={formatMoney(revenue)} icon={PoundSterling} />
-        <MetricCard label="Active drivers" value={String(activeDrivers)} icon={CheckCircle2} />
+        <MetricCard label="Exceptions" value={String(queues.exceptions.length)} icon={ShieldAlert} />
       </section>
 
       {loading && <p className="mt-5 flex items-center gap-2 rounded-2xl bg-white p-4 text-sm font-bold text-[#726456]"><Loader2 className="animate-spin" size={18} /> Loading operations</p>}
@@ -184,6 +196,9 @@ export default function FcDashboard() {
           <SectionCard title="Quote sent" intro="Waiting for customer approval.">
             <OrderList orders={queues.quoteSent} empty="No quotes waiting for customers." />
           </SectionCard>
+          <SectionCard title="Exceptions" intro="Age-restricted jobs stay visible here until ID-sensitive handover is complete.">
+            <OrderList orders={queues.exceptions} empty="No restricted-item exceptions." />
+          </SectionCard>
           <SectionCard title="Paid and ready to dispatch" intro="Only these jobs can be assigned.">
             <div className="space-y-3">
               {queues.paidReady.length ? queues.paidReady.map((order) => (
@@ -204,7 +219,8 @@ export default function FcDashboard() {
           <OrderList orders={queues.completed} empty="No completed deliveries yet." />
         </SectionCard>
       </div>
-    </PageShell>
+      </PageShell>
+    </PilotAccessGate>
   );
 }
 

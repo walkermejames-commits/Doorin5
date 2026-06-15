@@ -23,6 +23,12 @@ type TrackingSummary = {
   paymentStatus?: string;
   statusLabel: string;
   ageCheckRequired: boolean;
+  pickupHint: string;
+  dropoffAddress: string;
+  dropoffPostcode: string;
+  driverName?: string | null;
+  itemCount: number;
+  estimatedFeePence: number;
   timeline: TimelineStep[];
   quote?: DeliveryQuote | null;
 };
@@ -92,7 +98,7 @@ export function TrackingClient({ orderId }: { orderId: string }) {
                   <p className="text-sm font-bold uppercase tracking-wide text-[#0f6b4f]">Tracking</p>
                   <h1 className="mt-2 text-3xl font-black">{summary.id}</h1>
                   <p className="mt-2 text-gray-600">
-                    {summary.customerName} · {summary.postcode}
+                    {summary.customerName} · {summary.dropoffPostcode ?? summary.postcode}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -108,6 +114,23 @@ export function TrackingClient({ orderId }: { orderId: string }) {
                   {summary.quote.fcNotes && <p className="mt-3 text-sm leading-6 text-[#f8ead5]">{summary.quote.fcNotes}</p>}
                 </div>
               )}
+
+              {!summary.quote && (
+                <div className="mt-6 rounded-2xl bg-[#241124] p-5 text-[#fff8ec]">
+                  <p className="text-sm font-black uppercase tracking-wide text-[#f1c979]">Estimated delivery fee</p>
+                  <p className="mt-1 text-3xl font-black">{formatMoney(summary.estimatedFeePence)}</p>
+                  <p className="mt-3 text-sm leading-6 text-[#f8ead5]">Pilot fee shown for locally created demo orders.</p>
+                </div>
+              )}
+
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <Info label="Pickup" value={summary.pickupHint || 'FC confirming pickup'} />
+                <Info label="Dropoff" value={`${summary.dropoffAddress} (${summary.dropoffPostcode ?? summary.postcode})`} />
+                <Info label="Driver" value={summary.driverName ?? 'Not assigned yet'} />
+                <Info label="Items" value={`${summary.itemCount} item${summary.itemCount === 1 ? '' : 's'}`} />
+                <Info label="Payment" value={summary.paymentStatus ?? 'unpaid'} />
+                <Info label="Age check" value={summary.ageCheckRequired ? 'Required before handover' : 'Not required'} />
+              </div>
 
               <div className="mt-7">
                 <Timeline steps={summary.timeline} />
@@ -135,5 +158,14 @@ export function TrackingClient({ orderId }: { orderId: string }) {
         </section>
       </div>
     </main>
+  );
+}
+
+function Info({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg bg-gray-50 p-4">
+      <p className="text-xs font-bold uppercase tracking-wide text-gray-500">{label}</p>
+      <p className="mt-1 font-semibold text-slate-950">{value}</p>
+    </div>
   );
 }

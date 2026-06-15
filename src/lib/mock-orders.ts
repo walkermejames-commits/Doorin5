@@ -122,7 +122,31 @@ export const demoOrders: DeliveryOrder[] = [
 ];
 
 export function findDemoOrder(id: string) {
-  return demoOrders.find((order) => order.id === id) ?? demoOrders[0];
+  const existing = demoOrders.find((order) => order.id === id);
+  if (existing) return existing;
+
+  return {
+    ...demoOrders[0],
+    id,
+    customerName: "Demo customer",
+    pickupHint: "Local Tunbridge Wells pickup",
+    pickupAddress: "Tunbridge Wells high street",
+    dropoffAddress: "Demo dropoff address",
+    postcode: "TN1 1AA",
+    dropoffPostcode: "TN1 1AA",
+    urgency: "ASAP",
+    notes: "Demo fallback for a locally created order.",
+    items: [{ name: "Demo convenience item", quantity: 1 }],
+    status: "request_submitted" as const,
+    paymentStatus: "unpaid" as const,
+    estimatedFeePence: 599,
+    ageCheckRequired: false,
+    quote: null,
+    driverId: null,
+    driverName: null,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 export function findDemoQuote(orderId: string) {

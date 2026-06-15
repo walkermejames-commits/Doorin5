@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Camera, CheckCircle2, Clock, Loader2, MapPinned, PackageCheck, PoundSterling } from 'lucide-react';
 import { DeliveryOrder, formatMoney, nextStatuses, statusLabels } from '../../lib/local-delivery';
 import { DemoModePill } from '../../components/DemoModePill';
+import { PilotAccessGate } from '../../components/PilotAccessGate';
 
 type DriverOrder = DeliveryOrder & {
   distanceMiles?: number;
@@ -24,6 +25,7 @@ export default function DriverDashboard() {
   const [selectedProofOrder, setSelectedProofOrder] = useState('');
   const [proofNote, setProofNote] = useState('');
   const [recipientConfirmed, setRecipientConfirmed] = useState(false);
+  const [idChecked, setIdChecked] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
@@ -96,6 +98,31 @@ export default function DriverDashboard() {
     setMessage('');
     setError('');
 
+    if (selectedProof.ageCheckRequired && !idChecked) {
+      setIsSaving(false);
+      setError('Confirm the photo ID check before completing this restricted delivery.');
+      return;
+    }
+
+    if (selectedProof.ageCheckRequired) {
+      const verifyResponse = await fetch('/api/driver/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: selectedProof.id,
+          checked: idChecked,
+          checkedBy: 'driver',
+          checkNote: proofNote || 'ID checked before restricted-item handover.',
+        }),
+      });
+      const verifyEnvelope = await verifyResponse.json();
+      if (!verifyResponse.ok) {
+        setIsSaving(false);
+        setError(verifyEnvelope.details?.join(' ') ?? verifyEnvelope.error ?? 'ID check could not be saved.');
+        return;
+      }
+    }
+
     const response = await fetch('/api/driver/complete', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -103,6 +130,8 @@ export default function DriverDashboard() {
         orderId: selectedProof.id,
         proofNote,
         recipientConfirmed,
+        ageCheckRequired: selectedProof.ageCheckRequired,
+        idChecked,
       }),
     });
     const envelope = await response.json();
@@ -116,6 +145,7 @@ export default function DriverDashboard() {
 
     setProofNote('');
     setRecipientConfirmed(false);
+    setIdChecked(false);
     setMessage(`Delivery completed for ${payload.order?.id ?? payload.orderId}.`);
     await loadJobs();
   }
@@ -130,7 +160,8 @@ export default function DriverDashboard() {
   );
 
   return (
-    <main className="min-h-screen text-slate-950">
+    <PilotAccessGate role="driver">
+      <main className="min-h-screen text-slate-950">
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 overflow-hidden rounded-lg bg-slate-950 p-5 text-white shadow-xl shadow-slate-950/10 sm:p-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -253,10 +284,21 @@ export default function DriverDashboard() {
                   />
                   Recipient confirmed handover
                 </label>
+                {selectedProof?.ageCheckRequired && (
+                  <label className="flex items-start gap-3 rounded-lg bg-amber-50 p-3 text-sm font-bold text-amber-900">
+                    <input
+                      type="checkbox"
+                      checked={idChecked}
+                      onChange={(event) => setIdChecked(event.target.checked)}
+                      className="mt-1"
+                    />
+                    Valid photo ID checked for restricted item
+                  </label>
+                )}
                 <button
                   type="button"
                   onClick={saveProof}
-                  disabled={isSaving}
+                  disabled={isSaving || Boolean(selectedProof?.ageCheckRequired && !idChecked)}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-950 px-5 py-3 font-black text-white disabled:bg-slate-400"
                 >
                   {isSaving && <Loader2 className="animate-spin" size={18} />}
@@ -271,7 +313,8 @@ export default function DriverDashboard() {
           </aside>
         </div>
       </div>
-    </main>
+      </main>
+    </PilotAccessGate>
   );
 }
 

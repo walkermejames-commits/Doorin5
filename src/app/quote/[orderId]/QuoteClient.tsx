@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Clock, CreditCard, Loader2, Sparkles, XCircle } from "lucide-react";
 import { DeliveryOrder, DeliveryQuote, formatMoney } from "../../../lib/local-delivery";
 import { ActionButton } from "../../../components/ui/ActionButton";
@@ -20,11 +20,7 @@ export function QuoteClient({ orderId }: { orderId: string }) {
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    loadQuote();
-  }, [orderId]);
-
-  async function loadQuote() {
+  const loadQuote = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -37,7 +33,14 @@ export function QuoteClient({ orderId }: { orderId: string }) {
     } finally {
       setLoading(false);
     }
-  }
+  }, [orderId]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadQuote();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadQuote]);
 
   async function quoteAction(action: "accept" | "reject") {
     setBusy(action);
@@ -155,7 +158,7 @@ export function QuoteClient({ orderId }: { orderId: string }) {
             </SectionCard>
             <SectionCard title="Promise">
               <p className="text-sm leading-6 text-[#726456]">
-                Payment opens only after you accept FC's quote. Paid requests then move to dispatch and live tracking.
+                Payment opens only after you accept FC&apos;s quote. Paid requests then move to dispatch and live tracking.
               </p>
               <Sparkles className="mt-4 text-[#f1c979]" />
             </SectionCard>

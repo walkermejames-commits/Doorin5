@@ -1,4 +1,4 @@
-import { DeliveryOrder, OrderStatus, isLikelyServiceArea, nextStatuses } from "./local-delivery";
+import { DeliveryOrder, OrderStatus, estimateDeliveryFee, isLikelyServiceArea, nextStatuses } from "./local-delivery";
 
 export type CreateOrderInput = {
   customerName: string;
@@ -58,7 +58,7 @@ export function buildRequestOrder(input: CreateOrderInput): DeliveryOrder {
     })),
     status: "request_submitted",
     paymentStatus: "unpaid",
-    estimatedFeePence: 0,
+    estimatedFeePence: estimateDeliveryFee(input.postcode, ageCheckRequired),
     ageCheckRequired,
     createdAt: now,
     updatedAt: now,

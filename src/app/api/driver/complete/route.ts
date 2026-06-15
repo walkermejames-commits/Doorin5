@@ -1,7 +1,8 @@
 import { buildDeliveryProof, validateDeliveryProof } from "../../../../lib/delivery-proof";
 import { isDemoMode } from "../../../../lib/demo-mode";
 import { jsonError, jsonOk } from "../../../../lib/http";
-import { completeDeliveryInSupabase } from "../../../../lib/order-repository";
+import { findDemoOrder } from "../../../../lib/mock-orders";
+import { completeDeliveryInSupabase, getOrderById } from "../../../../lib/order-repository";
 
 export async function POST(request: Request) {
   const body = await request.json();
@@ -11,7 +12,20 @@ export async function POST(request: Request) {
     return jsonError("Completion details could not be saved.", 400, errors);
   }
 
-  if (isDemoMode()) {
+  const demoMode = isDemoMode();
+  let ageCheckRequired = Boolean(body.ageCheckRequired);
+  try {
+    const order = demoMode ? findDemoOrder(body.orderId) : await getOrderById(body.orderId);
+    ageCheckRequired = ageCheckRequired || order.ageCheckRequired;
+  } catch {
+    ageCheckRequired = ageCheckRequired || Boolean(body.ageCheckRequired);
+  }
+
+  if (ageCheckRequired && !body.idChecked && !body.checked) {
+    return jsonError("Restricted-item delivery requires a confirmed ID check before completion.", 400);
+  }
+
+  if (demoMode) {
     return jsonOk({ mode: "demo", ...buildDeliveryProof(body) }, { status: 201 });
   }
 

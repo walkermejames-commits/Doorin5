@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import { createMockCheckoutSession } from "../../../lib/checkout";
+import type { DeliveryQuote } from "../../../lib/local-delivery";
 import { findDemoOrder, findDemoQuote } from "../../../lib/mock-orders";
 import { jsonError, jsonOk } from "../../../lib/http";
 import { getOrderById } from "../../../lib/order-repository";
@@ -24,8 +25,28 @@ export async function POST(request: Request) {
   }
 
   const quote = order.quote ?? findDemoQuote(order.id);
-  if (!quote || quote.quoteStatus !== "accepted") {
-    return jsonError("An accepted FC quote is required before checkout.", 400);
+  const acceptedQuote = quote?.quoteStatus === "accepted" ? quote : null;
+  const pilotFeeQuote: DeliveryQuote | null = acceptedQuote
+    ? null
+    : order.estimatedFeePence > 0
+      ? {
+          id: `pilot-fee-${order.id}`,
+          orderId: order.id,
+          itemEstimatePence: 0,
+          deliveryFeePence: order.estimatedFeePence,
+          serviceFeePence: 0,
+          totalPence: order.estimatedFeePence,
+          fcNotes: "Pilot demo delivery fee. FC can still send a detailed quote for live operations.",
+          quoteStatus: "accepted",
+          expiresAt: null,
+          createdAt: new Date().toISOString(),
+          acceptedAt: new Date().toISOString(),
+        }
+      : null;
+  const checkoutQuote = acceptedQuote ?? pilotFeeQuote;
+
+  if (!checkoutQuote) {
+    return jsonError("A delivery fee or accepted FC quote is required before checkout.", 400);
   }
 
   const config = getRuntimeConfig();
@@ -40,13 +61,13 @@ export async function POST(request: Request) {
           {
             price_data: {
               currency: "gbp",
-              product_data: { name: `Doorin5 quote ${quote.id}` },
-              unit_amount: quote.totalPence,
+              product_data: { name: acceptedQuote ? `Doorin5 quote ${checkoutQuote.id}` : `Doorin5 delivery fee ${order.id}` },
+              unit_amount: checkoutQuote.totalPence,
             },
             quantity: 1,
           },
         ],
-        metadata: { orderId: order.id, quoteId: quote.id, source: "doorin5-fc-led-quote" },
+        metadata: { orderId: order.id, quoteId: acceptedQuote ? checkoutQuote.id : "", source: acceptedQuote ? "doorin5-fc-led-quote" : "doorin5-pilot-delivery-fee" },
         success_url: `${appUrl}/track/${order.id}?checkout=success`,
         cancel_url: `${appUrl}/quote/${order.id}?checkout=cancelled`,
       });
@@ -57,8 +78,8 @@ export async function POST(request: Request) {
           sessionId: session.id,
           checkoutUrl: session.url,
           orderId: order.id,
-          quoteId: quote.id,
-          amountTotalPence: quote.totalPence,
+          quoteId: acceptedQuote ? checkoutQuote.id : null,
+          amountTotalPence: checkoutQuote.totalPence,
           currency: "gbp",
           status: "open",
           createdAt: new Date().toISOString(),
@@ -74,8 +95,9 @@ export async function POST(request: Request) {
   return jsonOk(
     {
       ...createMockCheckoutSession(order, quote),
+      amountTotalPence: checkoutQuote.totalPence,
       provider: "mock",
-      quoteId: quote.id,
+      quoteId: acceptedQuote ? checkoutQuote.id : null,
     },
     { status: 201 }
   );
