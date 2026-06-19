@@ -1,9 +1,7 @@
-import { getHealthReport } from "../../lib/health";
 import { getPilotAudit } from "../../lib/pilot-audit";
 import Link from "next/link";
 
 export default async function ReadinessPage() {
-  const health = getHealthReport();
   const audit = await getPilotAudit();
 
   return (
