@@ -4,19 +4,22 @@ import type React from "react";
 import { useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2, CreditCard, Loader2, Plus, Route, Sparkles, Trash2 } from "lucide-react";
 import { DeliveryOrder, formatMoney, isLikelyServiceArea } from "../../lib/local-delivery";
+import { calculateBasketTotals } from "../../lib/basket-pricing";
+import { PRODUCT_CATALOG, getProductById } from "../../lib/product-catalog";
 import { ActionButton } from "../../components/ui/ActionButton";
 import { PageShell } from "../../components/ui/PageShell";
 import { SectionCard } from "../../components/ui/SectionCard";
 import { StatusPill } from "../../components/ui/StatusPill";
 
 type ItemRow = {
+  productId: string;
   name: string;
   quantity: number;
   notes: string;
   ageRestricted: boolean;
 };
 
-const blankItem: ItemRow = { name: "", quantity: 1, notes: "", ageRestricted: false };
+const blankItem: ItemRow = { productId: "", name: "", quantity: 1, notes: "", ageRestricted: false };
 const urgencyOptions = ["ASAP", "Within 60 minutes", "Tonight", "Schedule with FC"];
 
 type CheckoutSession = {
@@ -50,6 +53,16 @@ export default function OrderPage() {
 
   const ageCheckRequired = items.some((item) => item.ageRestricted);
   const serviceAreaOk = postcode.trim().length === 0 || isLikelyServiceArea(postcode);
+  const basketTotals = useMemo(
+    () =>
+      calculateBasketTotals(
+        items
+          .filter((item) => item.productId || item.name.trim())
+          .map((item) => ({ productId: item.productId || undefined, customItemName: item.name, quantity: item.quantity, ageRestricted: item.ageRestricted })),
+        { postcode: postcode || "TN1 1AA" }
+      ),
+    [items, postcode]
+  );
   const canSubmit = useMemo(
     () =>
       customerName.trim() &&
@@ -64,6 +77,15 @@ export default function OrderPage() {
 
   function updateItem(index: number, patch: Partial<ItemRow>) {
     setItems((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item)));
+  }
+
+  function selectProduct(index: number, productId: string) {
+    const product = getProductById(productId);
+    updateItem(index, {
+      productId,
+      name: product?.name ?? "",
+      ageRestricted: product?.ageRestricted ?? false,
+    });
   }
 
   async function submitOrder() {
@@ -85,13 +107,15 @@ export default function OrderPage() {
           urgency,
           notes: deliveryNotes,
           items: items
-            .filter((item) => item.name.trim())
+            .filter((item) => item.productId || item.name.trim())
             .map((item) => ({
+              productId: item.productId || undefined,
               name: item.name,
               quantity: item.quantity,
               notes: item.notes,
               ageRestricted: item.ageRestricted,
             })),
+          customerLinkToken: typeof window === "undefined" ? undefined : new URLSearchParams(window.location.search).get("token") ?? undefined,
         }),
       });
 
@@ -137,7 +161,7 @@ export default function OrderPage() {
     }
   }
 
-  async function completeDemoPayment() {
+  async function completeLocalFallbackPayment() {
     if (!createdOrder) return;
     setPaymentLoading(true);
     setCheckoutError("");
@@ -163,16 +187,19 @@ export default function OrderPage() {
 
   if (createdOrder) {
     return (
-      <PageShell eyebrow="Pilot checkout handoff" title="Your Doorin5 request is ready for payment." intro="Stripe is used when configured. Without secrets, Doorin5 runs a local fallback test payment so the pilot flow remains safe to show.">
+      <PageShell eyebrow="Pilot checkout handoff" title="Your Doorin5 request is ready for payment." intro="The customer pays the full order upfront before Doorin5 buys any goods. Stripe is used when configured; local fallback provides a safe test payment without secrets.">
         <div className="grid gap-6 lg:grid-cols-[1fr_0.44fr]">
-          <SectionCard title="Payment panel" intro="Pay the delivery fee to unlock FC dispatch and driver progress in the pilot loop.">
+          <SectionCard title="Payment panel" intro="Pay the full goods price, 20% markup, delivery and any ID-check fee before shopping starts.">
             <div className="space-y-5">
               <div className="rounded-2xl bg-[#e8f4ed] p-4">
                 <p className="text-xs font-black uppercase text-[#0f6b4f]">Created order ID</p>
                 <p className="mt-1 break-all text-2xl font-black text-[#12382d]">{createdOrder.id}</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
-                <MiniMetric label="Estimated delivery fee" value={formatMoney(createdOrder.estimatedFeePence)} />
+                <MiniMetric label="Goods at RRP" value={formatMoney(createdOrder.goodsSubtotalRrpPence ?? 0)} />
+                <MiniMetric label="Doorin5 markup" value={formatMoney(createdOrder.goodsMarkupPence ?? 0)} />
+                <MiniMetric label="Delivery + ID fee" value={formatMoney((createdOrder.deliveryFeePence ?? createdOrder.estimatedFeePence) + (createdOrder.idCheckFeePence ?? 0))} />
+                <MiniMetric label="Total upfront" value={formatMoney(createdOrder.customerTotalPence ?? createdOrder.estimatedFeePence)} />
                 <MiniMetric label="Payment status" value={paymentComplete ? "test paid" : createdOrder.paymentStatus ?? "unpaid"} />
                 <MiniMetric label="Age check" value={createdOrder.ageCheckRequired ? "required" : "not needed"} />
               </div>
@@ -185,11 +212,19 @@ export default function OrderPage() {
 
               {checkoutError && <p className="rounded-2xl bg-red-50 p-4 text-sm font-bold text-red-700">{checkoutError}</p>}
 
-              {!checkoutSession && !paymentComplete && (
+              {!checkoutSession && !paymentComplete && createdOrder.pricingReady && (
                 <ActionButton onClick={startCheckout} disabled={checkoutLoading} tone="primary" className="w-full sm:w-fit">
                   {checkoutLoading ? <Loader2 className="animate-spin" size={18} /> : <CreditCard size={18} />}
-                  Pay delivery fee
+                  Pay full order upfront
                 </ActionButton>
+              )}
+
+              {!createdOrder.pricingReady && !paymentComplete && (
+                <div className="rounded-2xl border border-[#eadfce] bg-[#fffaf1] p-4">
+                  <p className="font-black text-[#241124]">FC price confirmation required</p>
+                  <p className="mt-2 text-sm leading-6 text-[#726456]">A custom item has no fixed catalogue RRP. FC will confirm the goods price, apply the 20% markup and send the quote before checkout opens.</p>
+                  <ActionButton href={`/quote/${createdOrder.id}`} tone="primary" className="mt-4">Open customer quote</ActionButton>
+                </div>
               )}
 
               {checkoutSession?.provider === "local_fallback" && !paymentComplete && (
@@ -198,7 +233,7 @@ export default function OrderPage() {
                   <p className="mt-2 text-sm leading-6 text-[#726456]">
                     Stripe is not configured, so this local fallback uses a safe test payment step for {formatMoney(checkoutSession.amountTotalPence)}.
                   </p>
-                  <ActionButton onClick={completeDemoPayment} disabled={paymentLoading} tone="dark" className="mt-4 w-full sm:w-fit">
+                  <ActionButton onClick={completeLocalFallbackPayment} disabled={paymentLoading} tone="dark" className="mt-4 w-full sm:w-fit">
                     {paymentLoading ? <Loader2 className="animate-spin" size={18} /> : <CheckCircle2 size={18} />}
                     Complete test payment
                   </ActionButton>
@@ -263,9 +298,19 @@ export default function OrderPage() {
               </div>
               {items.map((item, index) => (
                 <div key={index} className="rounded-2xl border border-[#eadfce] bg-[#fffaf1] p-4">
+                  <Field label="Catalogue product">
+                    <select value={item.productId} onChange={(event) => selectProduct(index, event.target.value)} className="input">
+                      <option value="">Custom item — FC will confirm price</option>
+                      {PRODUCT_CATALOG.map((product) => (
+                        <option key={product.id} value={product.id}>
+                          {product.name} — RRP {formatMoney(product.rrpPence)} / customer {formatMoney(product.sellPricePence)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
                   <div className="grid gap-3 sm:grid-cols-[1fr_96px_44px]">
                     <Field label={`Item ${index + 1}`}>
-                      <input value={item.name} onChange={(event) => updateItem(index, { name: event.target.value })} className="input" placeholder="Milk, prescription, takeaway order" />
+                      <input value={item.name} onChange={(event) => updateItem(index, { productId: "", name: event.target.value })} className="input" placeholder="Milk, takeaway order or another custom request" readOnly={Boolean(item.productId)} />
                     </Field>
                     <Field label="Qty">
                       <input type="number" min={1} value={item.quantity} onChange={(event) => updateItem(index, { quantity: Number(event.target.value) })} className="input" />
@@ -278,7 +323,7 @@ export default function OrderPage() {
                     <input value={item.notes} onChange={(event) => updateItem(index, { notes: event.target.value })} className="input" placeholder="Brand, size, backup choice, collection reference" />
                   </Field>
                   <label className="mt-3 flex items-center gap-3 text-sm font-bold text-[#5f5260]">
-                    <input type="checkbox" checked={item.ageRestricted} onChange={(event) => updateItem(index, { ageRestricted: event.target.checked })} />
+                    <input type="checkbox" checked={item.ageRestricted} onChange={(event) => updateItem(index, { ageRestricted: event.target.checked })} disabled={Boolean(item.productId)} />
                     Age-restricted item
                   </label>
                 </div>
@@ -341,6 +386,16 @@ export default function OrderPage() {
               <p>Only after you accept the quote will checkout open.</p>
             </div>
           </SectionCard>
+          <SectionCard title="Upfront price preview">
+            <div className="space-y-2 text-sm text-[#726456]">
+              <PricePreview label="Goods at RRP" value={basketTotals.goodsSubtotalRrpPence} />
+              <PricePreview label="20% goods markup" value={basketTotals.goodsMarkupPence} />
+              <PricePreview label="Delivery fee" value={basketTotals.deliveryFeePence} />
+              <PricePreview label="ID-check fee" value={basketTotals.idCheckFeePence} />
+              <PricePreview label="Customer pays upfront" value={basketTotals.customerTotalPence} strong />
+              {!basketTotals.pricingReady && <p className="rounded-xl bg-[#fff2d5] p-3 font-bold text-[#7a4f00]">Custom items need FC price confirmation before payment.</p>}
+            </div>
+          </SectionCard>
           <SectionCard title="Service feel">
             <p className="text-sm leading-6 text-[#726456]">
               Premium local errand handling for Tunbridge Wells, Southborough, Rusthall, Pembury and nearby.
@@ -358,6 +413,15 @@ function MiniMetric({ label, value }: { label: string; value: string }) {
     <div className="rounded-2xl bg-[#fffaf1] p-4">
       <p className="text-xs font-black uppercase text-[#726456]">{label}</p>
       <p className="mt-1 text-lg font-black text-[#241124]">{value}</p>
+    </div>
+  );
+}
+
+function PricePreview({ label, value, strong = false }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <div className={`flex items-center justify-between gap-3 rounded-xl p-3 ${strong ? "bg-[#241124] text-white" : "bg-white"}`}>
+      <span className="font-bold">{label}</span>
+      <span className="font-black">{formatMoney(value)}</span>
     </div>
   );
 }

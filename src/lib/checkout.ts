@@ -1,6 +1,6 @@
 import { DeliveryOrder, DeliveryQuote } from "./local-delivery";
 
-export type MockCheckoutSession = {
+export type LocalFallbackCheckoutSession = {
   id: string;
   orderId: string;
   provider: "local_fallback";
@@ -11,12 +11,12 @@ export type MockCheckoutSession = {
   createdAt: string;
 };
 
-export function createMockCheckoutSession(order: DeliveryOrder, quote?: DeliveryQuote | null): MockCheckoutSession {
+export function createLocalFallbackCheckoutSession(order: DeliveryOrder, quote?: DeliveryQuote | null): LocalFallbackCheckoutSession {
   return {
     id: `local_fallback_checkout_${order.id}`,
     orderId: order.id,
     provider: "local_fallback",
-    amountTotalPence: quote?.totalPence ?? order.quote?.totalPence ?? order.estimatedFeePence,
+    amountTotalPence: quote?.totalPence ?? order.quote?.totalPence ?? order.customerTotalPence ?? order.estimatedFeePence,
     currency: "gbp",
     status: "open",
     url: `/track/${order.id}?checkout=local_fallback`,

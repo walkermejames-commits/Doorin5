@@ -9,7 +9,6 @@ export async function GET() {
     supabaseReady: config.supabaseReady,
     stripeReady: config.stripeReady,
     authReady: config.authReady,
-    demoMode: config.demoMode,
     functioningPilotReady: config.functioningPilotReady,
     persistenceReady: config.persistenceReady,
     paymentsReady: config.paymentsReady,

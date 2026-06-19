@@ -179,7 +179,7 @@ export function TrackingClient({ orderId }: { orderId: string }) {
 }
 
 function paymentLabel(status?: string) {
-  return status === 'mock_paid' ? 'test paid' : status ?? 'unpaid';
+  return status ?? 'unpaid';
 }
 
 function Info({ label, value }: { label: string; value: string }) {

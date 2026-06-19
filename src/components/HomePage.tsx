@@ -35,7 +35,7 @@ export default function HomePage() {
               <ActionButton href="/order" tone="secondary" className="text-[#241124]">
                 Start a request <ArrowRight size={18} />
               </ActionButton>
-              <ActionButton href="/quote/demo-1001" tone="ghost" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
+              <ActionButton href="/quote/local-1001" tone="ghost" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
                 View sample quote <Sparkles size={18} />
               </ActionButton>
               <ActionButton href="/readiness" tone="ghost" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
@@ -87,13 +87,13 @@ export default function HomePage() {
       </section>
 
       <section className="mx-auto grid max-w-7xl gap-6 px-4 py-12 sm:px-6 lg:grid-cols-2 lg:px-8">
-        <SectionCard title="Show the FC workflow" intro="Perfect for demoing the control centre and quote builder.">
+        <SectionCard title="Show the FC workflow" intro="Open the pilot control centre and quote builder.">
           <ActionButton href="/fc" tone="dark">
             Open FC board <PackageCheck size={18} />
           </ActionButton>
         </SectionCard>
         <SectionCard title="Show live customer tracking" intro="A paid assigned sample job is ready for the walkthrough.">
-          <ActionButton href="/track/demo-1002" tone="primary">
+          <ActionButton href="/track/local-1002" tone="primary">
             Track sample order <Route size={18} />
           </ActionButton>
         </SectionCard>

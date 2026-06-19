@@ -17,6 +17,17 @@ CREATE TABLE IF NOT EXISTS delivery_orders (
   notes TEXT,
   status TEXT NOT NULL DEFAULT 'request_submitted',
   estimated_fee_pence INTEGER NOT NULL DEFAULT 0,
+  goods_subtotal_rrp_pence INTEGER NOT NULL DEFAULT 0 CHECK (goods_subtotal_rrp_pence >= 0),
+  goods_markup_pence INTEGER NOT NULL DEFAULT 0 CHECK (goods_markup_pence >= 0),
+  goods_sell_total_pence INTEGER NOT NULL DEFAULT 0 CHECK (goods_sell_total_pence >= 0),
+  delivery_fee_pence INTEGER NOT NULL DEFAULT 0 CHECK (delivery_fee_pence >= 0),
+  id_check_fee_pence INTEGER NOT NULL DEFAULT 0 CHECK (id_check_fee_pence >= 0),
+  customer_total_pence INTEGER NOT NULL DEFAULT 0 CHECK (customer_total_pence >= 0),
+  shop_float_required_pence INTEGER NOT NULL DEFAULT 0 CHECK (shop_float_required_pence >= 0),
+  estimated_gross_profit_pence INTEGER NOT NULL DEFAULT 0,
+  float_status TEXT NOT NULL DEFAULT 'unknown',
+  payout_status TEXT NOT NULL DEFAULT 'not_applicable',
+  goods_purchase_status TEXT NOT NULL DEFAULT 'not_purchased',
   age_check_required BOOLEAN NOT NULL DEFAULT false,
   payment_status TEXT NOT NULL DEFAULT 'unpaid',
   stripe_session_id TEXT,
@@ -34,9 +45,17 @@ CREATE TABLE IF NOT EXISTS delivery_order_items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   order_id UUID NOT NULL REFERENCES delivery_orders(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
+  product_id TEXT,
   quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
   notes TEXT,
   age_restricted BOOLEAN NOT NULL DEFAULT false,
+  rrp_pence INTEGER NOT NULL DEFAULT 0 CHECK (rrp_pence >= 0),
+  sell_price_pence INTEGER NOT NULL DEFAULT 0 CHECK (sell_price_pence >= 0),
+  markup_percent NUMERIC(6,2) NOT NULL DEFAULT 20 CHECK (markup_percent >= 0),
+  line_rrp_total_pence INTEGER NOT NULL DEFAULT 0 CHECK (line_rrp_total_pence >= 0),
+  line_sell_total_pence INTEGER NOT NULL DEFAULT 0 CHECK (line_sell_total_pence >= 0),
+  substitution_allowed BOOLEAN NOT NULL DEFAULT true,
+  unavailable_action TEXT NOT NULL DEFAULT 'contact_customer',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -115,6 +134,15 @@ CREATE TABLE IF NOT EXISTS event_log_entries (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS fulfilment_float_ledger (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  entry_type TEXT NOT NULL CHECK (entry_type IN ('float_added','float_reserved','float_released','goods_purchased','payout_received','refund','adjustment')),
+  order_id UUID REFERENCES delivery_orders(id) ON DELETE SET NULL,
+  amount_pence INTEGER NOT NULL CHECK (amount_pence > 0),
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 ALTER TABLE delivery_orders ADD COLUMN IF NOT EXISTS customer_email TEXT;
 ALTER TABLE delivery_orders ADD COLUMN IF NOT EXISTS pickup_address TEXT;
 ALTER TABLE delivery_orders ADD COLUMN IF NOT EXISTS dropoff_postcode TEXT;
@@ -142,6 +170,8 @@ BEGIN
     ));
 END $$;
 
+UPDATE delivery_orders SET payment_status = 'paid' WHERE payment_status = 'mock_paid';
+
 DO $$
 BEGIN
   IF EXISTS (
@@ -154,7 +184,7 @@ BEGIN
 
   ALTER TABLE delivery_orders
     ADD CONSTRAINT delivery_orders_payment_status_check
-    CHECK (payment_status IN ('unpaid','mock_paid','pending','paid','refunded','failed'));
+    CHECK (payment_status IN ('unpaid','pending','paid','refunded','failed'));
 END $$;
 
 DO $$
@@ -195,6 +225,7 @@ CREATE INDEX IF NOT EXISTS idx_delivery_orders_driver_status ON delivery_orders(
 CREATE INDEX IF NOT EXISTS idx_delivery_orders_created_at ON delivery_orders(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_delivery_orders_completed_at ON delivery_orders(completed_at DESC);
 CREATE INDEX IF NOT EXISTS idx_delivery_orders_secure_token_hash ON delivery_orders(secure_token_hash);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_delivery_orders_stripe_session_id ON delivery_orders(stripe_session_id) WHERE stripe_session_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_delivery_order_items_order_id ON delivery_order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_delivery_quotes_order_id ON delivery_quotes(order_id);
 CREATE INDEX IF NOT EXISTS idx_delivery_quotes_status ON delivery_quotes(quote_status);
@@ -202,6 +233,8 @@ CREATE INDEX IF NOT EXISTS idx_delivery_status_events_order_id ON delivery_statu
 CREATE INDEX IF NOT EXISTS idx_delivery_status_events_order_created_at ON delivery_status_events(order_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_delivery_links_token_hash ON delivery_links(token_hash);
 CREATE INDEX IF NOT EXISTS idx_event_log_entries_target ON event_log_entries(target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_fulfilment_float_ledger_order_id ON fulfilment_float_ledger(order_id);
+CREATE INDEX IF NOT EXISTS idx_fulfilment_float_ledger_created_at ON fulfilment_float_ledger(created_at DESC);
 
 ALTER TABLE delivery_orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE delivery_order_items ENABLE ROW LEVEL SECURITY;
@@ -212,6 +245,7 @@ ALTER TABLE age_checks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE delivery_links ENABLE ROW LEVEL SECURITY;
 ALTER TABLE driver_profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE event_log_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fulfilment_float_ledger ENABLE ROW LEVEL SECURITY;
 
 GRANT USAGE ON SCHEMA public TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO service_role;

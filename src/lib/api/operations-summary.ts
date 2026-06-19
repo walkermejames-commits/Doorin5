@@ -1,10 +1,10 @@
 import { getOperationsSummary } from "../operations-board";
-import { demoOrders } from "../mock-orders";
+import { localFallbackSeedOrders } from "../local-fallback-store";
 import { DriverProfile } from "../driver-assignment";
 
-const demoDrivers: DriverProfile[] = [
+const localDrivers: DriverProfile[] = [
   {
-    id: "demo-driver-1",
+    id: "local-driver-1",
     name: "Doorin5 Driver",
     status: "active",
     available: true,
@@ -13,5 +13,5 @@ const demoDrivers: DriverProfile[] = [
 ];
 
 export function operationsSummaryResponse() {
-  return getOperationsSummary(demoOrders, demoDrivers);
+  return getOperationsSummary(localFallbackSeedOrders, localDrivers);
 }

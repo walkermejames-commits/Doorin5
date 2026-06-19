@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getAppUrl } from "./demo-mode";
+import { getAppUrl } from "./local-fallback";
 
 export type DeliveryLinkPurpose = "customer_intake" | "seller_share" | "tracking";
 
@@ -19,9 +19,9 @@ export function hashDeliveryToken(token: string) {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
-export function buildPublicDeliveryLink(token: string, path = "/intake") {
+export function buildPublicDeliveryLink(token: string, path = "/order") {
   const base = getAppUrl().replace(/\/$/, "");
-  return `${base}${path}/${token}`;
+  return `${base}${path}?token=${encodeURIComponent(token)}`;
 }
 
 export function createSecureDeliveryLink(payload: DeliveryLinkPayload = {}) {
@@ -43,6 +43,6 @@ export function buildShareText(link: string, itemTitle = "your delivery") {
   return [
     `I can arrange local delivery for ${itemTitle} through Doorin5.`,
     `Please add the delivery details here: ${link}`,
-    "Item payment stays separate unless agreed otherwise. This link is only for arranging delivery.",
+    "You will see the full goods price, Doorin5 markup and delivery fee before paying. Payment is taken upfront before Doorin5 buys the goods.",
   ].join("\n\n");
 }

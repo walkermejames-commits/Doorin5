@@ -11,7 +11,7 @@ export async function GET() {
     supabaseReady: config.supabaseConfigured,
     stripeReady: config.stripeConfigured,
     authReady: config.authReady,
-    demoMode: config.mode === "demo",
+    localFallbackEnabled: config.mode === "local_fallback",
     missingEnvVars: config.missingEnvVars,
     productionReadinessBlockers: config.blockers,
     warnings: config.blockers.length > 0 ? config.blockers : [],

@@ -16,15 +16,21 @@ export type OrderStatus =
   | "quote_expired"
   | "quote_rejected";
 
-export type PaymentStatus = "unpaid" | "mock_paid" | "pending" | "paid" | "refunded" | "failed";
+export type PaymentStatus = "unpaid" | "pending" | "paid" | "refunded" | "failed";
 export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected" | "expired";
 
 export type OrderItem = {
   id?: string;
+  productId?: string;
   name: string;
   quantity: number;
   notes?: string;
   ageRestricted?: boolean;
+  rrpPence?: number;
+  sellPricePence?: number;
+  markupPercent?: number;
+  lineRrpTotalPence?: number;
+  lineSellTotalPence?: number;
 };
 
 export type DeliveryQuote = {
@@ -59,6 +65,15 @@ export type DeliveryOrder = {
   quote?: DeliveryQuote | null;
   status: OrderStatus;
   estimatedFeePence: number;
+  goodsSubtotalRrpPence?: number;
+  goodsMarkupPence?: number;
+  goodsSellTotalPence?: number;
+  deliveryFeePence?: number;
+  idCheckFeePence?: number;
+  customerTotalPence?: number;
+  shopFloatRequiredPence?: number;
+  estimatedGrossProfitPence?: number;
+  pricingReady?: boolean;
   ageCheckRequired: boolean;
   createdAt: string;
   updatedAt?: string;

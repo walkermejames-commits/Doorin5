@@ -3,10 +3,10 @@ import { DeliveryOrder, DeliveryQuote } from "./local-delivery";
 const now = new Date().toISOString();
 const soon = new Date(Date.now() + 30 * 60 * 1000).toISOString();
 
-export const demoQuotes: DeliveryQuote[] = [
+export const localFallbackQuotes: DeliveryQuote[] = [
   {
-    id: "quote-demo-1001",
-    orderId: "demo-1001",
+    id: "quote-local-1001",
+    orderId: "local-1001",
     itemEstimatePence: 1425,
     deliveryFeePence: 599,
     serviceFeePence: 150,
@@ -17,8 +17,8 @@ export const demoQuotes: DeliveryQuote[] = [
     createdAt: now,
   },
   {
-    id: "quote-demo-1002",
-    orderId: "demo-1002",
+    id: "quote-local-1002",
+    orderId: "local-1002",
     itemEstimatePence: 2899,
     deliveryFeePence: 799,
     serviceFeePence: 200,
@@ -30,8 +30,8 @@ export const demoQuotes: DeliveryQuote[] = [
     acceptedAt: now,
   },
   {
-    id: "quote-demo-1003",
-    orderId: "demo-1003",
+    id: "quote-local-1003",
+    orderId: "local-1003",
     itemEstimatePence: 0,
     deliveryFeePence: 0,
     serviceFeePence: 0,
@@ -43,9 +43,9 @@ export const demoQuotes: DeliveryQuote[] = [
   },
 ];
 
-export const demoOrders: DeliveryOrder[] = [
+export const localFallbackSeedOrders: DeliveryOrder[] = [
   {
-    id: "demo-1001",
+    id: "local-1001",
     customerName: "Mr Tibbs",
     customerPhone: "07593 331380",
     customerEmail: "fallback@doorin5.local",
@@ -65,12 +65,12 @@ export const demoOrders: DeliveryOrder[] = [
     paymentStatus: "unpaid",
     estimatedFeePence: 599,
     ageCheckRequired: false,
-    quote: demoQuotes[0],
+    quote: localFallbackQuotes[0],
     createdAt: now,
     updatedAt: now,
   },
   {
-    id: "demo-1002",
+    id: "local-1002",
     customerName: "Test Customer",
     customerPhone: "07000 000000",
     customerEmail: "test@doorin5.local",
@@ -89,14 +89,14 @@ export const demoOrders: DeliveryOrder[] = [
     paymentStatus: "paid",
     estimatedFeePence: 799,
     ageCheckRequired: true,
-    quote: demoQuotes[1],
-    driverId: "demo-driver-1",
+    quote: localFallbackQuotes[1],
+    driverId: "local-driver-1",
     driverName: "Doorin5 Driver",
     createdAt: now,
     updatedAt: now,
   },
   {
-    id: "demo-1003",
+    id: "local-1003",
     customerName: "Queue Customer",
     customerPhone: "07000 333333",
     customerEmail: "queue@doorin5.local",
@@ -131,22 +131,22 @@ export function saveLocalFallbackOrder(order: DeliveryOrder) {
 }
 
 export function updateLocalFallbackOrder(orderId: string, patch: Partial<DeliveryOrder> | ((order: DeliveryOrder) => DeliveryOrder)) {
-  const current = findDemoOrder(orderId);
+  const current = findLocalFallbackOrder(orderId);
   const next = typeof patch === "function" ? patch(current) : { ...current, ...patch, updatedAt: new Date().toISOString() };
   return saveLocalFallbackOrder(next);
 }
 
 export function listLocalFallbackOrders() {
   const localIds = new Set(localFallbackOrders.map((order) => order.id));
-  return [...localFallbackOrders, ...demoOrders.filter((order) => !localIds.has(order.id))];
+  return [...localFallbackOrders, ...localFallbackSeedOrders.filter((order) => !localIds.has(order.id))];
 }
 
-export function findDemoOrder(id: string) {
-  const existing = localFallbackOrders.find((order) => order.id === id) ?? demoOrders.find((order) => order.id === id);
+export function findLocalFallbackOrder(id: string) {
+  const existing = localFallbackOrders.find((order) => order.id === id) ?? localFallbackSeedOrders.find((order) => order.id === id);
   if (existing) return existing;
 
   return {
-    ...demoOrders[0],
+    ...localFallbackSeedOrders[0],
     id,
     customerName: "Fallback customer",
     pickupHint: "Local Tunbridge Wells pickup",
@@ -169,6 +169,25 @@ export function findDemoOrder(id: string) {
   };
 }
 
-export function findDemoQuote(orderId: string) {
-  return findDemoOrder(orderId).quote ?? demoQuotes.find((quote) => quote.orderId === orderId) ?? null;
+export function findLocalFallbackQuote(orderId: string) {
+  return findLocalFallbackOrder(orderId).quote ?? localFallbackQuotes.find((quote) => quote.orderId === orderId) ?? null;
+}
+
+export type LocalCompletionRecord = {
+  orderId: string;
+  proofType: string;
+  proofNote?: string | null;
+  recipientConfirmed: boolean;
+  completedAt: string;
+};
+
+const localCompletionRecords: LocalCompletionRecord[] = [];
+
+export function saveLocalCompletionRecord(record: LocalCompletionRecord) {
+  localCompletionRecords.unshift(record);
+  return record;
+}
+
+export function listLocalCompletionRecords() {
+  return [...localCompletionRecords];
 }

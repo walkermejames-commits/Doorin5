@@ -8,7 +8,6 @@ export function getHealthReport() {
   return {
     status: config.status,
     deploymentMode: config.deploymentMode,
-    demoMode: config.demoMode,
     supabaseReady: config.supabaseReady,
     stripeReady: config.stripeReady,
     authReady: config.authReady,

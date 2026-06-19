@@ -34,7 +34,7 @@ export default function MoneyPage() {
     fetch('/api/pilot/audit')
       .then(res => res.json())
       .then(data => {
-        setAudit(data);
+        setAudit(data.data ?? data);
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -103,13 +103,13 @@ export default function MoneyPage() {
         <h3 className="font-semibold mb-2">Pilot Offer Summary (for /money page)</h3>
         <ul className="space-y-1">
           <li>Doorin5 local errand delivery — Tunbridge Wells first</li>
-          <li>Goods charged at RRP + 20% service markup</li>
+          <li>Customer pays upfront: goods at RRP + 20% markup + delivery</li>
           <li>From £5.99 core local run | £8.99 wider</li>
           <li>+£2 restricted-item ID-check fee</li>
           <li>Pilot window: 5pm–11pm</li>
           <li>Areas: Tunbridge Wells / Southborough / High Brooms / Rusthall / Pembury / Tonbridge</li>
         </ul>
-        <p className="mt-3 text-xs text-gray-600">⚠️ Stripe paid ≠ immediate cash. Doorin5 needs fulfilment float before shopping goods.</p>
+        <p className="mt-3 text-xs text-gray-600">Customer payment is confirmed before goods are purchased. Stripe paid does not mean payout has reached the bank, so Doorin5 still needs fulfilment float before shopping.</p>
       </div>
 
       <div className="flex gap-4">

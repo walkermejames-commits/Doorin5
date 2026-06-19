@@ -1,10 +1,13 @@
 import { buildDeliveryProof, validateDeliveryProof } from "../../../../lib/delivery-proof";
-import { isDemoMode } from "../../../../lib/demo-mode";
+import { isLocalFallbackMode } from "../../../../lib/local-fallback";
 import { jsonError, jsonOk } from "../../../../lib/http";
-import { findDemoOrder, updateLocalFallbackOrder } from "../../../../lib/mock-orders";
+import { findLocalFallbackOrder, saveLocalCompletionRecord, updateLocalFallbackOrder } from "../../../../lib/local-fallback-store";
 import { completeDeliveryInSupabase, getOrderById, hasCompletedAgeCheck } from "../../../../lib/order-repository";
+import { requirePilotRole } from "../../../../lib/pilot-auth";
 
 export async function POST(request: Request) {
+  const unauthorized = await requirePilotRole(["driver", "pilot"]);
+  if (unauthorized) return unauthorized;
   const body = await request.json();
   const errors = validateDeliveryProof(body);
 
@@ -12,10 +15,10 @@ export async function POST(request: Request) {
     return jsonError("Completion details could not be saved.", 400, errors);
   }
 
-  const demoMode = isDemoMode();
+  const localFallbackMode = isLocalFallbackMode();
   let ageCheckRequired = Boolean(body.ageCheckRequired);
   try {
-    const order = demoMode ? findDemoOrder(body.orderId) : await getOrderById(body.orderId);
+    const order = localFallbackMode ? findLocalFallbackOrder(body.orderId) : await getOrderById(body.orderId);
     ageCheckRequired = ageCheckRequired || order.ageCheckRequired;
   } catch {
     ageCheckRequired = ageCheckRequired || Boolean(body.ageCheckRequired);
@@ -25,10 +28,17 @@ export async function POST(request: Request) {
     return jsonError("Restricted-item delivery requires a confirmed ID check before completion.", 400);
   }
 
-  if (demoMode) {
+  if (localFallbackMode) {
     const proof = buildDeliveryProof(body);
     const order = updateLocalFallbackOrder(body.orderId, { status: "completed", completedAt: new Date().toISOString() });
-    return jsonOk({ mode: "local_fallback", ...proof, order }, { status: 201 });
+    const completionRecord = saveLocalCompletionRecord({
+      orderId: proof.orderId,
+      proofType: proof.proofType,
+      proofNote: proof.proofNote,
+      recipientConfirmed: proof.recipientConfirmed,
+      completedAt: order.completedAt as string,
+    });
+    return jsonOk({ mode: "local_fallback", ...proof, completionRecord, order }, { status: 201 });
   }
 
   try {

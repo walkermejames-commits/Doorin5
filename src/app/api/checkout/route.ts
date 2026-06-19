@@ -1,106 +1,78 @@
-import Stripe from "stripe";
-import { createMockCheckoutSession } from "../../../lib/checkout";
-import type { DeliveryQuote } from "../../../lib/local-delivery";
-import { findDemoOrder, findDemoQuote } from "../../../lib/mock-orders";
+import { createLocalFallbackCheckoutSession } from "../../../lib/checkout";
 import { jsonError, jsonOk } from "../../../lib/http";
+import { findLocalFallbackOrder, findLocalFallbackQuote } from "../../../lib/local-fallback-store";
 import { getOrderById } from "../../../lib/order-repository";
 import { getRuntimeConfig } from "../../../lib/runtime-config";
+import { buildCheckoutBreakdown } from "../../../lib/stripe-checkout";
+import { getStripeClient } from "../../../lib/stripe-server";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
-
-  if (!body.orderId) {
-    return jsonError("orderId is required.");
-  }
-
-  let order;
-  try {
-    order = await getOrderById(body.orderId);
-  } catch {
-    order = findDemoOrder(body.orderId);
-  }
-
-  if (!order) {
-    return jsonError("Order could not be found.", 404);
-  }
-
-  const quote = order.quote ?? findDemoQuote(order.id);
-  const acceptedQuote = quote?.quoteStatus === "accepted" ? quote : null;
-  const pilotFeeQuote: DeliveryQuote | null = acceptedQuote
-    ? null
-    : order.estimatedFeePence > 0
-      ? {
-          id: `pilot-fee-${order.id}`,
-          orderId: order.id,
-          itemEstimatePence: 0,
-          deliveryFeePence: order.estimatedFeePence,
-          serviceFeePence: 0,
-          totalPence: order.estimatedFeePence,
-          fcNotes: "Pilot delivery fee. FC can still send a detailed quote for live operations.",
-          quoteStatus: "accepted",
-          expiresAt: null,
-          createdAt: new Date().toISOString(),
-          acceptedAt: new Date().toISOString(),
-        }
-      : null;
-  const checkoutQuote = acceptedQuote ?? pilotFeeQuote;
-
-  if (!checkoutQuote) {
-    return jsonError("A delivery fee or accepted FC quote is required before checkout.", 400);
-  }
+  const orderId = typeof body.orderId === "string" ? body.orderId : "";
+  if (!orderId) return jsonError("orderId is required.");
 
   const config = getRuntimeConfig();
-  if (config.stripeReady) {
-    try {
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY as string, { apiVersion: "2024-06-20" });
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-      const session = await stripe.checkout.sessions.create({
+
+  try {
+    const order = config.supabaseReady ? await getOrderById(orderId) : findLocalFallbackOrder(orderId);
+    if (order.paymentStatus === "paid") return jsonError("This order has already been paid.", 409);
+
+    const quote = order.quote ?? (!config.supabaseReady ? findLocalFallbackQuote(order.id) : null);
+    const breakdown = buildCheckoutBreakdown(order, quote);
+    if (breakdown.amountTotalPence < 50) return jsonError("Checkout total is below Stripe's minimum payment amount.", 400);
+
+    const allowTestCompletion = process.env.ALLOW_TEST_PAYMENT_COMPLETION === "true";
+    if (config.supabaseReady && !config.stripeReady && !allowTestCompletion) {
+      return jsonError("Persistent orders require configured Stripe Checkout. Set Stripe test keys or explicitly enable test payment completion.", 503);
+    }
+
+    if (config.stripeReady && config.supabaseReady) {
+      const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? new URL(request.url).origin).replace(/\/$/, "");
+      const session = await getStripeClient().checkout.sessions.create({
         mode: "payment",
-        currency: "gbp",
-        line_items: [
-          {
-            price_data: {
-              currency: "gbp",
-              product_data: { name: acceptedQuote ? `Doorin5 quote ${checkoutQuote.id}` : `Doorin5 delivery fee ${order.id}` },
-              unit_amount: checkoutQuote.totalPence,
-            },
-            quantity: 1,
-          },
-        ],
-        metadata: { orderId: order.id, quoteId: acceptedQuote ? checkoutQuote.id : "", source: acceptedQuote ? "doorin5-fc-led-quote" : "doorin5-pilot-delivery-fee" },
-        success_url: `${appUrl}/track/${order.id}?checkout=success`,
+        payment_method_types: ["card"],
+        line_items: breakdown.lineItems,
+        metadata: {
+          orderId: order.id,
+          quoteId: breakdown.quoteId ?? "",
+          expectedAmountPence: String(breakdown.amountTotalPence),
+          source: breakdown.source,
+        },
+        customer_email: order.customerEmail,
+        success_url: `${appUrl}/track/${order.id}?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${appUrl}/quote/${order.id}?checkout=cancelled`,
       });
 
       return jsonOk(
         {
           provider: "stripe",
-          mode: process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_") ? "stripe_test" : "stripe",
+          mode: process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_") ? "stripe_test" : "stripe_live",
           sessionId: session.id,
           checkoutUrl: session.url,
           orderId: order.id,
-          quoteId: acceptedQuote ? checkoutQuote.id : null,
-          amountTotalPence: checkoutQuote.totalPence,
+          quoteId: breakdown.quoteId,
+          amountTotalPence: breakdown.amountTotalPence,
           currency: "gbp",
-          status: "open",
+          status: session.status,
           createdAt: new Date().toISOString(),
         },
         { status: 201 }
       );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Stripe checkout could not be created.";
-      return jsonError(message, 500);
     }
-  }
 
-  return jsonOk(
-    {
-      ...createMockCheckoutSession(order, quote),
-      amountTotalPence: checkoutQuote.totalPence,
-      provider: "local_fallback",
-      quoteId: acceptedQuote ? checkoutQuote.id : null,
-      mode: "local_fallback",
-    },
-    { status: 201 }
-  );
+    return jsonOk(
+      {
+        ...createLocalFallbackCheckoutSession(order, quote),
+        amountTotalPence: breakdown.amountTotalPence,
+        provider: "local_fallback",
+        quoteId: breakdown.quoteId,
+        mode: "local_fallback",
+        checkoutUrl: null,
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Checkout could not be created.";
+    return jsonError(message, message.toLowerCase().includes("found") ? 404 : 400);
+  }
 }

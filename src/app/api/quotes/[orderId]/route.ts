@@ -1,13 +1,15 @@
-import { isDemoMode } from "../../../../lib/demo-mode";
+import { isLocalFallbackMode } from "../../../../lib/local-fallback";
 import { jsonError, jsonOk } from "../../../../lib/http";
-import { findDemoOrder, findDemoQuote } from "../../../../lib/mock-orders";
+import { findLocalFallbackOrder, findLocalFallbackQuote, updateLocalFallbackOrder } from "../../../../lib/local-fallback-store";
 import { acceptQuoteForOrder, rejectQuoteForOrder, sendQuoteForOrder } from "../../../../lib/order-repository";
+import type { DeliveryQuote } from "../../../../lib/local-delivery";
+import { requirePilotRole } from "../../../../lib/pilot-auth";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params;
 
-  if (isDemoMode()) {
-    return jsonOk({ mode: "local_fallback", order: findDemoOrder(orderId), quote: findDemoQuote(orderId) });
+  if (isLocalFallbackMode()) {
+    return jsonOk({ mode: "local_fallback", order: findLocalFallbackOrder(orderId), quote: findLocalFallbackQuote(orderId) });
   }
 
   try {
@@ -24,16 +26,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ ord
   const { orderId } = await params;
   const body = await request.json().catch(() => ({}));
   const action = body.action as string | undefined;
+  if (action === "send") {
+    const unauthorized = await requirePilotRole(["fc", "pilot"]);
+    if (unauthorized) return unauthorized;
+  }
 
-  if (isDemoMode()) {
-    const order = findDemoOrder(orderId);
-    const quote = findDemoQuote(orderId);
+  if (isLocalFallbackMode()) {
+    const order = findLocalFallbackOrder(orderId);
+    const quote = findLocalFallbackQuote(orderId);
 
     if (action === "send") {
       const itemEstimatePence = toPence(body.itemEstimatePence);
       const deliveryFeePence = toPence(body.deliveryFeePence);
       const serviceFeePence = toPence(body.serviceFeePence);
-      const demoQuote = {
+      const localQuote: DeliveryQuote = {
         id: `quote-${orderId}`,
         orderId,
         itemEstimatePence,
@@ -45,22 +51,38 @@ export async function POST(request: Request, { params }: { params: Promise<{ ord
         expiresAt: body.expiresAt ?? new Date(Date.now() + 30 * 60 * 1000).toISOString(),
         createdAt: new Date().toISOString(),
       };
-      return jsonOk({ mode: "local_fallback", order: { ...order, status: "quote_sent", quote: demoQuote }, quote: demoQuote });
+      const nextOrder = updateLocalFallbackOrder(orderId, {
+        status: "quote_sent",
+        paymentStatus: "unpaid",
+        quote: localQuote,
+        goodsSubtotalRrpPence: itemEstimatePence,
+        goodsMarkupPence: serviceFeePence,
+        goodsSellTotalPence: itemEstimatePence + serviceFeePence,
+        deliveryFeePence,
+        customerTotalPence: localQuote.totalPence,
+        shopFloatRequiredPence: itemEstimatePence,
+        estimatedGrossProfitPence: serviceFeePence + deliveryFeePence,
+      });
+      return jsonOk({ mode: "local_fallback", order: nextOrder, quote: localQuote });
     }
 
     if (action === "accept") {
+      const acceptedQuote = quote ? { ...quote, quoteStatus: "accepted" as const, acceptedAt: new Date().toISOString() } : quote;
+      const nextOrder = updateLocalFallbackOrder(orderId, { status: "payment_pending", paymentStatus: "pending", quote: acceptedQuote });
       return jsonOk({
         mode: "local_fallback",
-        order: { ...order, status: "payment_pending", paymentStatus: "pending", quote: quote ? { ...quote, quoteStatus: "accepted" } : quote },
-        quote: quote ? { ...quote, quoteStatus: "accepted" } : quote,
+        order: nextOrder,
+        quote: acceptedQuote,
       });
     }
 
     if (action === "reject") {
+      const rejectedQuote = quote ? { ...quote, quoteStatus: "rejected" as const, rejectedAt: new Date().toISOString() } : quote;
+      const nextOrder = updateLocalFallbackOrder(orderId, { status: "quote_rejected", quote: rejectedQuote });
       return jsonOk({
         mode: "local_fallback",
-        order: { ...order, status: "quote_rejected", quote: quote ? { ...quote, quoteStatus: "rejected" } : quote },
-        quote: quote ? { ...quote, quoteStatus: "rejected" } : quote,
+        order: nextOrder,
+        quote: rejectedQuote,
       });
     }
 

@@ -1,14 +1,14 @@
-import { isDemoMode } from "../../../../lib/demo-mode";
+import { isLocalFallbackMode } from "../../../../lib/local-fallback";
 import { jsonError, jsonOk } from "../../../../lib/http";
-import { findDemoOrder } from "../../../../lib/mock-orders";
+import { findLocalFallbackOrder } from "../../../../lib/local-fallback-store";
 import { getOrderById, listOrderStatusEvents } from "../../../../lib/order-repository";
 import { getOrderPublicSummary } from "../../../../lib/order-timeline";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params;
 
-  if (isDemoMode()) {
-    return jsonOk({ mode: "local_fallback", ...getOrderPublicSummary(findDemoOrder(orderId)), statusEvents: [] });
+  if (isLocalFallbackMode()) {
+    return jsonOk({ mode: "local_fallback", ...getOrderPublicSummary(findLocalFallbackOrder(orderId)), statusEvents: [] });
   }
 
   try {

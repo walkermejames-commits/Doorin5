@@ -16,7 +16,7 @@ type FcOrder = DeliveryOrder & { exception?: string };
 type OperationsPayload = { mode: "local_fallback" | "supabase"; orders: FcOrder[]; drivers: DriverProfile[] };
 type QuoteDraft = { itemEstimatePence: string; deliveryFeePence: string; serviceFeePence: string; fcNotes: string; expiresInMinutes: string };
 
-const defaultQuote: QuoteDraft = { itemEstimatePence: "1800", deliveryFeePence: "699", serviceFeePence: "150", fcNotes: "", expiresInMinutes: "30" };
+const defaultQuote: QuoteDraft = { itemEstimatePence: "1800", deliveryFeePence: "699", serviceFeePence: "360", fcNotes: "", expiresInMinutes: "30" };
 
 export default function FcDashboard() {
   const [orders, setOrders] = useState<FcOrder[]>([]);
@@ -96,7 +96,7 @@ export default function FcDashboard() {
           action: "send",
           itemEstimatePence: Number(draft.itemEstimatePence),
           deliveryFeePence: Number(draft.deliveryFeePence),
-          serviceFeePence: Number(draft.serviceFeePence),
+          serviceFeePence: Math.round(Number(draft.itemEstimatePence) * 0.2),
           fcNotes: draft.fcNotes || "FC has checked the likely item cost and delivery details.",
           expiresAt: expires,
         }),
@@ -169,9 +169,9 @@ export default function FcDashboard() {
               queues.newRequests.map((order) => (
                 <OrderCard key={order.id} order={order}>
                   <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                    <MoneyField label="Item estimate" value={quotes[order.id]?.itemEstimatePence ?? defaultQuote.itemEstimatePence} onChange={(value) => setQuotes((current) => ({ ...current, [order.id]: { ...(current[order.id] ?? defaultQuote), itemEstimatePence: value } }))} />
+                    <MoneyField label="Goods RRP total" value={quotes[order.id]?.itemEstimatePence ?? defaultQuote.itemEstimatePence} onChange={(value) => setQuotes((current) => ({ ...current, [order.id]: { ...(current[order.id] ?? defaultQuote), itemEstimatePence: value, serviceFeePence: String(Math.round(Number(value || 0) * 0.2)) } }))} />
                     <MoneyField label="Delivery fee" value={quotes[order.id]?.deliveryFeePence ?? defaultQuote.deliveryFeePence} onChange={(value) => setQuotes((current) => ({ ...current, [order.id]: { ...(current[order.id] ?? defaultQuote), deliveryFeePence: value } }))} />
-                    <MoneyField label="Service fee" value={quotes[order.id]?.serviceFeePence ?? defaultQuote.serviceFeePence} onChange={(value) => setQuotes((current) => ({ ...current, [order.id]: { ...(current[order.id] ?? defaultQuote), serviceFeePence: value } }))} />
+                    <MoneyField label="20% goods markup" value={quotes[order.id]?.serviceFeePence ?? defaultQuote.serviceFeePence} onChange={() => undefined} readOnly />
                   </div>
                   <textarea
                     value={quotes[order.id]?.fcNotes ?? ""}
@@ -241,7 +241,7 @@ function OrderCard({ order, children }: { order: FcOrder; children?: React.React
       <div className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
         <Info label="Dropoff" value={`${order.dropoffAddress} (${order.postcode})`} />
         <Info label="Urgency" value={order.urgency ?? "ASAP"} />
-        <Info label="Total" value={order.quote ? formatMoney(order.quote.totalPence) : "Awaiting quote"} />
+        <Info label="Total upfront" value={order.quote ? formatMoney(order.quote.totalPence) : order.customerTotalPence ? formatMoney(order.customerTotalPence) : "Awaiting quote"} />
       </div>
       <ul className="mt-3 space-y-2">
         {order.items.map((item) => (
@@ -262,15 +262,15 @@ function OrderList({ orders, empty }: { orders: FcOrder[]; empty: string }) {
 }
 
 function isPaidForDispatch(order: FcOrder, mode: "local_fallback" | "supabase") {
-  return order.paymentStatus === "paid" || (mode === "local_fallback" && order.paymentStatus === "mock_paid");
+  return order.paymentStatus === "paid";
 }
 
 function isLocalFallbackDispatchable(order: FcOrder, mode: "local_fallback" | "supabase") {
-  return mode === "local_fallback" && order.status === "paid" && order.paymentStatus === "mock_paid" && !order.driverId && !order.driverName;
+  return mode === "local_fallback" && order.status === "paid" && order.paymentStatus === "paid" && !order.driverId && !order.driverName;
 }
 
 function paymentLabel(status?: string) {
-  return status === "mock_paid" ? "test paid" : status ?? "unpaid";
+  return status ?? "unpaid";
 }
 
 function Info({ label, value }: { label: string; value: string }) {
@@ -282,11 +282,11 @@ function Info({ label, value }: { label: string; value: string }) {
   );
 }
 
-function MoneyField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function MoneyField({ label, value, onChange, readOnly = false }: { label: string; value: string; onChange: (value: string) => void; readOnly?: boolean }) {
   return (
     <label className="block">
       <span className="text-xs font-black uppercase text-[#726456]">{label}</span>
-      <input value={value} onChange={(event) => onChange(event.target.value)} type="number" min={0} className="input mt-1" />
+      <input value={value} onChange={(event) => onChange(event.target.value)} type="number" min={0} className="input mt-1" readOnly={readOnly} />
     </label>
   );
 }

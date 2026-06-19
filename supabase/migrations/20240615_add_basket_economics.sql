@@ -54,6 +54,7 @@ ALTER TABLE IF EXISTS delivery_order_items
   ADD COLUMN IF NOT EXISTS product_id text,
   ADD COLUMN IF NOT EXISTS rrp_pence integer DEFAULT 0,
   ADD COLUMN IF NOT EXISTS sell_price_pence integer DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS markup_percent numeric(6,2) DEFAULT 20,
   ADD COLUMN IF NOT EXISTS line_rrp_total_pence integer DEFAULT 0,
   ADD COLUMN IF NOT EXISTS line_sell_total_pence integer DEFAULT 0,
   ADD COLUMN IF NOT EXISTS markup_pence integer DEFAULT 0,
@@ -74,6 +75,9 @@ CREATE TABLE IF NOT EXISTS fulfilment_float_ledger (
 CREATE INDEX IF NOT EXISTS idx_fulfilment_float_ledger_order_id ON fulfilment_float_ledger(order_id);
 CREATE INDEX IF NOT EXISTS idx_fulfilment_float_ledger_entry_type ON fulfilment_float_ledger(entry_type);
 CREATE INDEX IF NOT EXISTS idx_fulfilment_float_ledger_created_at ON fulfilment_float_ledger(created_at);
+
+ALTER TABLE fulfilment_float_ledger ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON fulfilment_float_ledger TO service_role;
 
 -- Optional: seed some initial float for local testing (comment out for production)
 -- INSERT INTO fulfilment_float_ledger (entry_type, amount_pence, note) VALUES ('float_added', 500000, 'Initial local pilot float £5000');

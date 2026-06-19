@@ -1,4 +1,4 @@
--- Doorin5 FC-led demo seed data
+-- Doorin5 FC-led pilot seed data
 -- Run after supabase/schema.sql.
 
 INSERT INTO driver_profiles (
@@ -38,7 +38,7 @@ INSERT INTO delivery_orders (
   '00000000-0000-4000-8000-000000001001',
   'Mr Tibbs',
   '07593 331380',
-  'demo@doorin5.local',
+  'pilot@doorin5.local',
   'Any local shop with decent tea bags and milk',
   'Camden Road or nearby',
   'The Pantiles, Tunbridge Wells',
@@ -173,7 +173,7 @@ INSERT INTO delivery_quotes (
     799,
     200,
     3898,
-    'Paid demo job. Driver must check ID before handing over the wine.',
+    'Paid pilot test job. Driver must check ID before handing over the wine.',
     'accepted',
     now() + interval '30 minutes',
     now()
@@ -190,6 +190,6 @@ INSERT INTO delivery_status_events (
   ('00000000-0000-4000-8000-000000001001', NULL, 'request_submitted', 'customer', 'Customer submitted request.'),
   ('00000000-0000-4000-8000-000000001001', 'request_submitted', 'quote_sent', 'fc', 'FC sent quote.'),
   ('00000000-0000-4000-8000-000000001002', NULL, 'request_submitted', 'customer', 'Customer submitted request.'),
-  ('00000000-0000-4000-8000-000000001002', 'quote_sent', 'paid', 'system', 'Demo order paid.'),
-  ('00000000-0000-4000-8000-000000001002', 'paid', 'assigned', 'fc', 'Demo order assigned to Doorin5 Driver.'),
+  ('00000000-0000-4000-8000-000000001002', 'quote_sent', 'paid', 'system', 'Pilot test order paid.'),
+  ('00000000-0000-4000-8000-000000001002', 'paid', 'assigned', 'fc', 'Pilot test order assigned to Doorin5 Driver.'),
   ('00000000-0000-4000-8000-000000001003', NULL, 'request_submitted', 'customer', 'New request ready for FC review.');

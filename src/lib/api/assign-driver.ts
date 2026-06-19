@@ -1,10 +1,10 @@
 import { assignDriver, DriverProfile } from "../driver-assignment";
-import { demoDrivers } from "../mock-drivers";
-import { findDemoOrder } from "../mock-orders";
+import { localFallbackDrivers } from "../local-fallback-drivers";
+import { findLocalFallbackOrder } from "../local-fallback-store";
 
-export function assignDemoDriverResponse(input: { orderId?: string; driver?: Partial<DriverProfile> }) {
-  const order = findDemoOrder(input.orderId ?? "demo-1001");
-  const defaultDriver = demoDrivers[0];
+export function assignLocalFallbackDriver(input: { orderId?: string; driver?: Partial<DriverProfile> }) {
+  const order = findLocalFallbackOrder(input.orderId ?? "local-1001");
+  const defaultDriver = localFallbackDrivers[0];
   const driver = { ...defaultDriver, ...input.driver };
   return assignDriver(order, driver);
 }

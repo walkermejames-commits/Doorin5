@@ -5,7 +5,6 @@ export type RuntimeConfig = {
   supabaseReady: boolean;
   stripeReady: boolean;
   authReady: boolean;
-  demoMode: boolean;
   functioningPilotReady: boolean;
   persistenceReady: boolean;
   paymentsReady: boolean;
@@ -22,6 +21,10 @@ function hasValue(value?: string) {
   return Boolean(value && value.trim().length > 0 && !value.includes("replace_me") && !value.includes("your-project"));
 }
 
+function hasStrongAccessCode(value?: string) {
+  return hasValue(value) && value !== "fc-local" && value !== "driver-local" && (value?.length ?? 0) >= 8;
+}
+
 export function getRuntimeConfig(): RuntimeConfig {
   const missingEnvVars: string[] = [];
 
@@ -35,12 +38,12 @@ export function getRuntimeConfig(): RuntimeConfig {
   }
   if (!hasValue(process.env.STRIPE_WEBHOOK_SECRET)) missingEnvVars.push("STRIPE_WEBHOOK_SECRET");
 
-  if (!hasValue(process.env.FC_ACCESS_CODE)) missingEnvVars.push("FC_ACCESS_CODE");
-  if (!hasValue(process.env.DRIVER_ACCESS_CODE)) missingEnvVars.push("DRIVER_ACCESS_CODE");
+  if (!hasStrongAccessCode(process.env.FC_ACCESS_CODE)) missingEnvVars.push("FC_ACCESS_CODE (strong non-default value)");
+  if (!hasStrongAccessCode(process.env.DRIVER_ACCESS_CODE)) missingEnvVars.push("DRIVER_ACCESS_CODE (strong non-default value)");
 
   const supabaseReady = hasValue(process.env.NEXT_PUBLIC_SUPABASE_URL) && hasValue(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) && hasValue(process.env.SUPABASE_SERVICE_ROLE_KEY);
   const stripeReady = hasValue(process.env.STRIPE_SECRET_KEY) && (hasValue(process.env.STRIPE_PUBLIC_KEY) || hasValue(process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY) || hasValue(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)) && hasValue(process.env.STRIPE_WEBHOOK_SECRET);
-  const authReady = hasValue(process.env.FC_ACCESS_CODE) && hasValue(process.env.DRIVER_ACCESS_CODE);
+  const authReady = hasStrongAccessCode(process.env.FC_ACCESS_CODE) && hasStrongAccessCode(process.env.DRIVER_ACCESS_CODE);
 
   const deploymentMode: DeploymentMode = process.env.VERCEL_ENV === "production"
     ? "production"
@@ -48,7 +51,6 @@ export function getRuntimeConfig(): RuntimeConfig {
       ? "preview"
       : "local";
   const localFallbackEnabled = !supabaseReady;
-  const demoMode = localFallbackEnabled;
   const persistenceReady = supabaseReady;
   const paymentsReady = stripeReady || localFallbackEnabled;
   const driverWorkflowReady = authReady || deploymentMode !== "production";
@@ -90,7 +92,6 @@ export function getRuntimeConfig(): RuntimeConfig {
     supabaseReady,
     stripeReady,
     authReady,
-    demoMode,
     functioningPilotReady,
     persistenceReady,
     paymentsReady,

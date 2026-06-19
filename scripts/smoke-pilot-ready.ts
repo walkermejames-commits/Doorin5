@@ -6,6 +6,7 @@ import { estimateDeliveryFee, isLikelyServiceArea, nextStatuses } from '../src/l
 import { POST as checkoutPost } from '../src/app/api/checkout/route';
 import { POST as completeTestPost } from '../src/app/api/payments/complete-test/route';
 import { getPilotAudit } from '../src/lib/pilot-audit';
+import { saveLocalFallbackOrder } from '../src/lib/local-fallback-store';
 
 async function main() {
   const config = getRuntimeConfig();
@@ -14,7 +15,6 @@ async function main() {
   assert.ok(typeof config.supabaseReady === 'boolean');
   assert.ok(typeof config.stripeReady === 'boolean');
   assert.ok(typeof config.authReady === 'boolean');
-  assert.ok(typeof config.demoMode === 'boolean');
   assert.ok(typeof config.functioningPilotReady === 'boolean');
   assert.ok(typeof config.persistenceReady === 'boolean');
   assert.ok(typeof config.paymentsReady === 'boolean');
@@ -41,7 +41,7 @@ async function main() {
     customerName: 'Smoke Tester',
     customerPhone: '07000 000000',
     pickupHint: 'Local shop',
-    dropoffAddress: 'Demo address',
+    dropoffAddress: 'Pilot address',
     postcode: 'TN1 1AA',
     items: [{ name: 'Bottle of wine', quantity: 1, ageRestricted: true }],
   });
@@ -63,7 +63,6 @@ async function main() {
   const missingConfig = getRuntimeConfig();
   assert.equal(missingConfig.supabaseReady, false);
   assert.equal(missingConfig.stripeReady, false);
-  assert.equal(missingConfig.demoMode, true);
   assert.equal(missingConfig.localFallbackEnabled, true);
   assert.ok(missingConfig.missingEnvVars.length >= 6);
 
@@ -99,14 +98,22 @@ async function main() {
 
   const ordersRoute = readFileSync('src/app/api/orders/route.ts', 'utf8');
   assert.ok(ordersRoute.includes('Order could not be persisted in Supabase'));
-  assert.ok(!ordersRoute.includes('findDemoOrder'));
+  assert.ok(!ordersRoute.includes('findLocalFallbackOrder'));
 
   for (const key of envKeys) delete process.env[key];
+  const checkoutOrder = saveLocalFallbackOrder(buildRequestOrder({
+    customerName: 'Checkout Smoke Tester',
+    customerPhone: '07000 000000',
+    pickupHint: 'Pilot shop',
+    dropoffAddress: 'The Pantiles',
+    postcode: 'TN1 1AA',
+    items: [{ productId: 'milk-1l-semi', name: 'Semi-skimmed milk 1L', quantity: 1 }],
+  }));
   const checkoutResponse = await checkoutPost(
     new Request('http://localhost/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orderId: 'demo-1002' }),
+      body: JSON.stringify({ orderId: checkoutOrder.id }),
     })
   );
   const checkoutJson = await checkoutResponse.json();
@@ -118,7 +125,7 @@ async function main() {
     new Request('http://localhost/api/payments/complete-test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orderId: 'demo-1002', providerSessionId: 'local_fallback_smoke' }),
+      body: JSON.stringify({ orderId: checkoutOrder.id, providerSessionId: 'local_fallback_smoke' }),
     })
   );
   const completeTestJson = await completeTestResponse.json();

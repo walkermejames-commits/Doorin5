@@ -8,6 +8,8 @@ const protectedPaths = [
   '/api/driver/progress',
   '/api/driver/complete',
   '/api/driver/verify',
+  '/api/fc/orders',
+  '/api/link',
 ];
 
 export function proxy(request: NextRequest) {
@@ -15,9 +17,9 @@ export function proxy(request: NextRequest) {
   const fcCode = process.env.FC_ACCESS_CODE;
   const driverCode = process.env.DRIVER_ACCESS_CODE;
   const hasCodes = Boolean(fcCode && driverCode);
-  const defaultLocalDemoCodes = fcCode === 'fc-demo' && driverCode === 'driver-demo' && process.env.VERCEL_ENV !== 'production';
+  const defaultLocalFallbackCodes = fcCode === 'fc-local' && driverCode === 'driver-local' && process.env.VERCEL_ENV !== 'production';
 
-  if (!hasCodes || defaultLocalDemoCodes) {
+  if (!hasCodes || defaultLocalFallbackCodes) {
     return NextResponse.next();
   }
 
@@ -35,5 +37,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/api/dispatch', '/api/operations/summary', '/api/driver/jobs', '/api/driver/progress', '/api/driver/complete', '/api/driver/verify'],
+  matcher: ['/api/dispatch', '/api/operations/summary', '/api/driver/jobs', '/api/driver/progress', '/api/driver/complete', '/api/driver/verify', '/api/fc/orders/:path*', '/api/link'],
 };

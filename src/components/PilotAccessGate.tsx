@@ -11,14 +11,14 @@ const roleLabels: Record<PilotRole, string> = {
   driver: "Driver board",
 };
 
-const demoHints: Record<PilotRole, string> = {
-  fc: "Local fallback hint: fc-demo",
-  driver: "Local fallback hint: driver-demo",
+const localHints: Record<PilotRole, string> = {
+  fc: "Local fallback hint: fc-local",
+  driver: "Local fallback hint: driver-local",
 };
 
 export function PilotAccessGate({ role, children }: { role: PilotRole; children: React.ReactNode }) {
   const storageKey = useMemo(() => `doorin5_${role}_access`, [role]);
-  const [allowed, setAllowed] = useState(() => (typeof window === "undefined" ? false : window.sessionStorage.getItem(`doorin5_${role}_access`) === "accepted"));
+  const [allowed] = useState(() => (typeof window === "undefined" ? false : window.sessionStorage.getItem(`doorin5_${role}_access`) === "accepted"));
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -38,7 +38,7 @@ export function PilotAccessGate({ role, children }: { role: PilotRole; children:
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error ?? "Access code was not accepted.");
       window.sessionStorage.setItem(storageKey, "accepted");
-      setAllowed(true);
+      window.location.reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Access code was not accepted.");
     } finally {
@@ -56,7 +56,7 @@ export function PilotAccessGate({ role, children }: { role: PilotRole; children:
         <p className="mt-2 text-sm leading-6 text-[#726456]">
           Enter the pilot access code for this browser session. This is intentionally light auth for the MVP pilot.
         </p>
-        {showDemoHint && <p className="mt-4 rounded-xl bg-[#fff2d5] p-3 text-sm font-black text-[#7a4f00]">{demoHints[role]}</p>}
+        {showDemoHint && <p className="mt-4 rounded-xl bg-[#fff2d5] p-3 text-sm font-black text-[#7a4f00]">{localHints[role]}</p>}
         <form onSubmit={submit} className="mt-5 space-y-4">
           <label className="block">
             <span className="text-sm font-black">Access code</span>

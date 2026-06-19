@@ -7,7 +7,7 @@ export type PayableOrder = Pick<DeliveryOrder, "id" | "status"> & {
 const payableStatuses: OrderStatus[] = ["quote_accepted", "payment_pending"];
 
 export function canStartCheckout(order: PayableOrder) {
-  if (order.paymentStatus === "paid" || order.paymentStatus === "mock_paid") {
+  if (order.paymentStatus === "paid") {
     return { ok: false, reason: "This order has already been paid." };
   }
 

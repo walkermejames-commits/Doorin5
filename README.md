@@ -1,232 +1,164 @@
-# Doorin5 - Tunbridge Wells Local Delivery MVP
+# Doorin5 — Tunbridge Wells paid local pilot
 
-Doorin5 is a focused single-driver local delivery app for Tunbridge Wells and nearby towns.
+Doorin5 is a Next.js App Router application for a controlled local shop-and-deliver service in Tunbridge Wells. It supports a no-secrets local fallback walkthrough and a persistent Supabase + Stripe test/live path.
 
-It is a small functioning pilot product:
+The paid journey is:
 
-- Secure customer delivery links
-- Customer order request
-- Local postcode/service-area check
-- Delivery fee estimate
-- Stripe Checkout when configured
-- Local fallback test payment when secrets are absent
-- Driver dispatch
-- Driver job queue
-- Driver status progression
-- Completion record
-- Verification flow for restricted items
-- Operations summary
-- Public pilot tracking summary
-- Supabase schema and seed data
-- Suitcase configuration endpoint
-- Readiness endpoint
+1. James creates a tokenised customer link.
+2. The customer chooses catalogue goods or requests a custom item.
+3. Doorin5 shows goods at RRP, the default 20% goods markup, delivery fee, any ID-check fee, and the full customer total.
+4. The customer pays the full amount upfront before Doorin5 buys the goods.
+5. A signed Stripe webhook marks the order paid.
+6. FC assigns only paid orders to a driver.
+7. The driver progresses the job and saves completion proof.
 
-## Current status
+## Windows quick start (PowerShell)
 
-The functioning pilot spine is now in place. The visible customer, FC, driver, and tracking pages are wired for a local fallback walkthrough and for persistent Supabase/Stripe operation when environment variables are configured.
+Run these commands from the repository folder:
 
-The pilot-ready foundation now includes a safe runtime config checker, Stripe checkout fallback logic, Stripe webhook handling, simple pilot passcode protection, and readiness endpoints for FC/driver review.
-
-## App Router note
-
-The app now uses `src/app` as the only Next.js App Router root. An old top-level `app/` directory and a typo `layout.txs` file were removed because they could make local dev pick up pages without a valid root layout and show the "Missing <html> and <body> tags" overlay. If dev starts strangely, stop the server and delete `.next` before restarting.
-
-## Quick start
-
-```bash
+```powershell
+Set-Location "C:\Users\imedt\OneDrive\Desktop\afterdarkapp\Documents\door in 5"
 npm install
-cp .env.example .env.local
+Copy-Item -LiteralPath .env.example -Destination .env.local
 npm run smoke:pilot
+npm test
 npm run dev
 ```
 
-Open `http://localhost:3000/readiness` before a walkthrough. It shows whether the app is functioning locally, pilot ready with persistence/payments, or blocked for live launch.
+Open these pages:
+
+- `http://localhost:3000/readiness` — plain-English red/green launch blockers
+- `http://localhost:3000/pilot/walkthrough` — James's exact click-by-click rehearsal
+- `http://localhost:3000/order` — customer basket and payment
+- `http://localhost:3000/fc` — FC control centre (`fc-local` in local fallback)
+- `http://localhost:3000/driver` — driver run sheet (`driver-local` in local fallback)
+
+Local fallback keeps state in the running Node process only. Restarting the server resets locally created orders and completion records. Never use local fallback for a real customer or real payment.
 
 ## Supabase setup
 
-Run these files in the Supabase SQL editor:
+Create a Supabase project, then run these files in this order in the SQL editor:
 
-```bash
-supabase/schema.sql
-supabase/seed-demo.sql
+1. `supabase/schema.sql`
+2. `supabase/migrations/20240615_add_basket_economics.sql`
+3. `supabase/seed-pilot.sql` (optional test data)
+
+The schema enables RLS on every public table. The application performs server-only operations with `SUPABASE_SERVICE_ROLE_KEY`; never expose that key in a `NEXT_PUBLIC_` variable or browser code.
+
+Copy `.env.local.example` to `.env.local` and replace every placeholder:
+
+```powershell
+Copy-Item -LiteralPath .env.local.example -Destination .env.local -Force
+notepad .env.local
 ```
 
-Then fill in `.env.local` with your Supabase URL and keys.
+Required persistent-mode variables:
 
-If Supabase is not configured, Doorin5 stays runnable in local fallback mode. Local fallback is for development and walkthroughs; it does not persist new orders after a server restart and it does not represent a live paid order.
+```text
+NEXT_PUBLIC_SUPABASE_URL
+NEXT_PUBLIC_SUPABASE_ANON_KEY
+SUPABASE_SERVICE_ROLE_KEY
+NEXT_PUBLIC_APP_URL
+FC_ACCESS_CODE
+DRIVER_ACCESS_CODE
+```
 
-## Payment modes
+## Stripe test checkout on Windows
 
-Doorin5 supports two payment paths:
+Use Stripe test keys first. In `.env.local`, set:
 
-- **Stripe mode**: with `STRIPE_SECRET_KEY`, a publishable Stripe key, `STRIPE_WEBHOOK_SECRET`, and Supabase configured, `/api/checkout` creates a real Stripe Checkout session. The Stripe webhook is the source of truth and marks the order `paid`.
-- **Local fallback mode**: without Supabase/Stripe secrets, `/api/checkout` returns a sandbox checkout result and `/api/payments/complete-test` completes a safe test payment for the local pilot flow.
+```text
+STRIPE_SECRET_KEY=sk_test_...
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_test_...
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
 
-The legacy `/api/complete-demo` endpoint remains temporarily for compatibility, but new customer-facing code uses `/api/payments/complete-test`.
+Install the Stripe CLI for Windows, sign in, and forward signed events:
 
-### Testing Stripe locally
-
-Install and sign in to the Stripe CLI, then forward checkout events to the local webhook:
-
-```bash
+```powershell
 stripe login
-stripe listen --forward-to localhost:3000/api/stripe/webhook
+stripe listen --forward-to http://localhost:3000/api/stripe/webhook
 ```
 
-Copy the `whsec_...` value into `.env.local` as `STRIPE_WEBHOOK_SECRET`, use Stripe test keys, restart `npm run dev`, then create an order and pay through Stripe Checkout. A successful `checkout.session.completed` event updates `delivery_orders.payment_status` to `paid`, sets `status` to `paid`, stores `stripe_session_id`, and writes status/event log rows.
+Copy the `whsec_...` value printed by `stripe listen` into `.env.local`, restart `npm run dev`, then:
 
-## Pilot endpoints
+1. Open `/order` and choose catalogue products.
+2. Submit the order and click **Pay full order upfront**.
+3. Use Stripe's test card `4242 4242 4242 4242`, any future expiry, and any CVC.
+4. Wait for `checkout.session.completed` in the Stripe CLI.
+5. Open `/fc`; the order must appear in **Paid and ready to dispatch**.
 
-- `GET /api/suitcase` - report deployment/config readiness
-- `GET /api/readiness` - report app health, mode, warnings, and env checks
-- `GET /api/pilot/audit` - machine-readable pilot readiness checklist
-- `POST /api/link` - create secure customer link and share text
-- `POST /api/orders` - create a local delivery order
-- `POST /api/checkout` - create Stripe Checkout or a local fallback sandbox checkout
-- `POST /api/payments/complete-test` - complete a local fallback or explicit Stripe test payment
-- `POST /api/complete-demo` - deprecated compatibility wrapper for test payment completion
-- `POST /api/dispatch` - assign a driver
-- `GET /api/driver/jobs` - list local fallback or Supabase driver jobs
-- `GET /api/operations/summary` - show FC-style job summary
-- `POST /api/driver/progress` - move an order to the next driver status
-- `POST /api/driver/complete` - save completion details
-- `POST /api/driver/verify` - save verification details
-- `GET /api/track-demo` - legacy public tracking summary
+The webhook reads the raw request body, verifies `Stripe-Signature`, checks order metadata and the paid total, and updates Supabase idempotently. `POST /api/payments/complete-test` is disabled with live Stripe keys unless `ALLOW_TEST_PAYMENT_COMPLETION=true`; leave it `false` outside an explicit test.
 
-## Local walkthrough guide
+## Product and cash-flow model
 
-See:
+Catalogue products live in `src/lib/product-catalog.ts`. Each product has:
 
-```bash
-docs/DEMO_SETUP.md
+- RRP in pence
+- markup percentage (default 20%)
+- final customer unit price
+- restricted-item flag
+- price-source note
+
+The checkout total is:
+
+```text
+goods at RRP
++ goods markup (default 20%)
++ delivery fee (£5.99 core / £8.99 wider)
++ £2 ID-check fee when required
+= amount charged by Stripe
 ```
 
-## First pilot test script
+Custom items without a known RRP cannot go straight to checkout. FC must confirm the RRP; Doorin5 calculates the 20% goods markup and sends the quote.
 
-1. Open `/readiness` and confirm the big status.
-2. Open `/order`, create a customer request, and note the order ID.
-3. Click **Pay delivery fee**.
-4. In local fallback, complete the test payment. With Stripe configured, complete Stripe Checkout and let the webhook mark the order paid.
-5. Open `/track/[orderId]` and confirm the lifecycle is visible.
-6. Open `/fc`, unlock with the pilot access code, and dispatch the paid order.
-7. Open `/driver`, accept the job, progress through collection and delivery, then save proof.
-8. For restricted items, complete the ID check before proof of delivery.
-9. Re-open tracking and confirm the order reaches completed.
+Important cash flow: the customer pays upfront before goods are purchased. Stripe confirmation does not mean the payout has reached the bank, so Doorin5 must keep enough fulfilment float to buy the basket. Start with a known tester and a small basket.
 
-## Live paid launch blockers
+## Main routes and APIs
 
-Before taking live orders, the app still needs:
+Pages:
 
-- Authentication
-- Driver account controls
-- Live location
-- Error monitoring
-- Basic admin controls
-- Production Supabase project with service-role env vars configured
-- Stripe webhook deployed and tested outside local fallback mode
+- `/order`
+- `/quote/[orderId]`
+- `/track/[orderId]`
+- `/fc`
+- `/driver`
+- `/readiness`
+- `/money`
+- `/pilot/walkthrough`
 
-## First commercial goal
+APIs:
 
-Use the pilot walkthrough to pitch one local takeaway, shop, or independent driver workflow. The first milestone is not national scale. The first milestone is one real local business saying yes.
+- `POST /api/link` — create and, in Supabase mode, persist a tokenised customer link
+- `POST /api/orders` — validate, price and create an order
+- `POST /api/checkout` — create Stripe Checkout or local fallback checkout
+- `POST /api/stripe/webhook` — verify Stripe and mark the order paid
+- `POST /api/payments/complete-test` — local fallback / explicit Stripe test completion
+- `GET /api/operations/summary` and `POST /api/dispatch`
+- `GET /api/driver/jobs`, `POST /api/driver/progress`, `POST /api/driver/complete`
+- `POST /api/driver/verify` — restricted-item ID-check record
+- `GET /api/orders/[orderId]` — tracking summary
+- `GET /api/readiness` and `GET /api/pilot/audit`
 
-## First paid pilot (NEW - basket + float model)
+## Verification commands (PowerShell)
 
-Doorin5 now charges the **full basket**:
-
-1. Shop goods at RRP
-2. 20% markup on goods (Doorin5 service fee)
-3. Delivery fee (£5.99 core / £8.99 wider)
-4. +£2 ID-check fee for restricted items
-
-**Core formula**:
-- goodsSubtotalRrpPence = sum(item.rrpPence × qty)
-- goodsMarkupPence = round(goodsSubtotalRrpPence × 0.20)
-- customerTotalPence = goodsSubtotalRrpPence + goodsMarkupPence + deliveryFeePence + idCheckFeePence
-- shopFloatRequiredPence = goodsSubtotalRrpPence (cash needed to buy goods)
-- estimatedGrossProfitPence = goodsMarkupPence + deliveryFeePence + idCheckFeePence
-
-**Critical cash-flow rule**: Stripe confirmation ≠ immediate cash in bank. Payouts can take days. Doorin5 **must** have enough fulfilment float in the ledger **before** shopping or dispatching.
-
-### Fulfilment float
-- Local default: £50 (configurable via DEFAULT_LOCAL_FULFILMENT_FLOAT_PENCE)
-- Supabase mode: sum(added + released + payouts) − sum(reserved + purchased + refunds)
-- Orders with shopFloatRequiredPence > availableFloat are blocked (float_status = 'float_blocked')
-- FC must mark goods purchased → records goods_purchased entry → releases float pressure
-
-### First paid pilot checklist
-1. Supabase connected (or local fallback for test)
-2. Stripe test checkout works (or local test payment)
-3. Webhook marks order paid + payout_status=pending
-4. Customer sees goods RRP + 20% markup + delivery + ID fee on /order and /checkout
-5. FC dashboard shows goods cost, markup, profit, float required, payout pending
-6. FC confirms enough float → marks goods purchased
-7. Dispatch only when paid + purchased + float safe
-8. Driver completes
-9. Switch to live Stripe keys ONLY after controlled test with known customer
-10. First real order from known local tester/shop
-
-### Recommended first float
-Start with £50–£100 float. Cap first baskets to £25 RRP max until payout history builds.
-
-## Basket and cash-flow model
-
-Customer pays upfront for goods + markup + delivery.
-Doorin5 buys goods from shop using float.
-Stripe payout later reimburses + profit.
-Never shop an order without confirmed float reservation.
-
-## Product markup model
-
-All catalogue items use conservative starter RRPs marked "starter estimate - verify before live use".
-20% markup is hard-coded in basket-pricing.ts.
-Custom items without RRP require FC price confirmation before checkout to avoid undercharging.
-
-## How to test local fallback (with goods basket)
-
-1. No secrets in .env.local
-2. npm run dev
-3. /order → add items from catalogue or custom
-4. See customerTotalPence includes goods + 20%
-5. Checkout uses local_fallback, shows full amount
-6. Complete test payment
-7. /fc sees float status, can "Mark goods purchased"
-8. Dispatch works
-
-## How to test Stripe test mode
-
-1. Add test keys + webhook secret
-2. Forward webhook with Stripe CLI
-3. Place order with goods
-4. Pay via Stripe Checkout (full customerTotalPence)
-5. Webhook fires → order paid, payout pending, ready_to_shop if float ok
-
-## How to know it is ready for live money
-
-Open /money or GET /api/pilot/audit
-Look for:
-- canTakeLivePayment: true
-- liveLaunchRiskLevel: "low"
-- firstRevenueBlockers: []
-- availableFulfilmentFloatPence >= basket RRP
-
-## First real order checklist
-1. Open /money — confirm status
-2. Confirm float available
-3. Place small controlled order (£10-15 basket)
-4. Customer pays full amount
-5. FC marks goods purchased
-6. Dispatch to test driver
-7. Complete delivery
-8. Log payout when arrives
-9. Celebrate first £ revenue
-
-## Smoke tests
-
-```bash
+```powershell
+npm install
 npm run smoke:pilot
-npm run smoke:money   # NEW
+npm run smoke:money
+npm test
 npm run lint
 npm run build
 ```
 
-All must pass before first paid customer.
+To verify the production build locally:
+
+```powershell
+$env:SMOKE_PORT = "3100"
+npm run smoke
+Remove-Item Env:SMOKE_PORT
+```
+
+## Live-launch rule
+
+Open `/readiness`. Do not accept live payment until every live-launch row is green, especially Supabase persistence, signed Stripe webhook, non-default access codes, verified shop RRPs, completion persistence, and fulfilment float.

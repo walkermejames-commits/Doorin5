@@ -1,11 +1,14 @@
-import { listLocalFallbackOrders } from "../../../../lib/mock-orders";
-import { getDriverDashboardRows } from "../../../../lib/demo-dashboard";
+import { listLocalFallbackOrders } from "../../../../lib/local-fallback-store";
+import { getDriverDashboardRows } from "../../../../lib/local-fallback-dashboard";
 import { jsonError, jsonOk } from "../../../../lib/http";
-import { isDemoMode } from "../../../../lib/demo-mode";
+import { isLocalFallbackMode } from "../../../../lib/local-fallback";
 import { listDriverJobs, listDriverProfiles } from "../../../../lib/order-repository";
+import { requirePilotRole } from "../../../../lib/pilot-auth";
 
 export async function GET(request: Request) {
-  if (isDemoMode()) {
+  const unauthorized = await requirePilotRole(["driver", "fc", "pilot"]);
+  if (unauthorized) return unauthorized;
+  if (isLocalFallbackMode()) {
     const driverVisibleOrders = listLocalFallbackOrders().filter(
       (order) => order.paymentStatus === "paid" && ["assigned", "accepted", "shopping", "collected", "en_route", "delivered"].includes(order.status)
     );

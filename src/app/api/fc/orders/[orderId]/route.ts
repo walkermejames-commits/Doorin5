@@ -1,17 +1,19 @@
-import { isDemoMode } from "../../../../../lib/demo-mode";
+import { isLocalFallbackMode } from "../../../../../lib/local-fallback";
 import { jsonError, jsonOk } from "../../../../../lib/http";
-import { findDemoOrder } from "../../../../../lib/mock-orders";
+import { findLocalFallbackOrder, updateLocalFallbackOrder } from "../../../../../lib/local-fallback-store";
 import { cancelOrderByFc, startFcReview } from "../../../../../lib/order-repository";
+import { requirePilotRole } from "../../../../../lib/pilot-auth";
 
 export async function POST(request: Request, { params }: { params: Promise<{ orderId: string }> }) {
+  const unauthorized = await requirePilotRole(["fc", "pilot"]);
+  if (unauthorized) return unauthorized;
   const { orderId } = await params;
   const body = await request.json().catch(() => ({}));
   const action = body.action as string | undefined;
 
-  if (isDemoMode()) {
-    const order = findDemoOrder(orderId);
-    if (action === "start_review") return jsonOk({ mode: "local_fallback", order: { ...order, status: "fc_reviewing" } });
-    if (action === "cancel") return jsonOk({ mode: "local_fallback", order: { ...order, status: "cancelled" } });
+  if (isLocalFallbackMode()) {
+    if (action === "start_review") return jsonOk({ mode: "local_fallback", order: updateLocalFallbackOrder(orderId, { status: "fc_reviewing" }) });
+    if (action === "cancel") return jsonOk({ mode: "local_fallback", order: updateLocalFallbackOrder(orderId, { status: "cancelled" }) });
     return jsonError("Unsupported FC action.", 400);
   }
 

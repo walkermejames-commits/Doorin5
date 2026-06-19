@@ -1,9 +1,12 @@
 import { buildAgeCheck, validateAgeCheck } from "../../../../lib/age-check";
-import { isDemoMode } from "../../../../lib/demo-mode";
+import { isLocalFallbackMode } from "../../../../lib/local-fallback";
 import { jsonError, jsonOk } from "../../../../lib/http";
 import { saveAgeCheckInSupabase } from "../../../../lib/order-repository";
+import { requirePilotRole } from "../../../../lib/pilot-auth";
 
 export async function POST(request: Request) {
+  const unauthorized = await requirePilotRole(["driver", "pilot"]);
+  if (unauthorized) return unauthorized;
   const body = await request.json();
   const errors = validateAgeCheck(body);
 
@@ -13,7 +16,7 @@ export async function POST(request: Request) {
 
   const ageCheck = buildAgeCheck(body);
 
-  if (isDemoMode()) {
+  if (isLocalFallbackMode()) {
     return jsonOk({ mode: "local_fallback", label: "test ID check", ...ageCheck }, { status: 201 });
   }
 

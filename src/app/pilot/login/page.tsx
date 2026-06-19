@@ -59,7 +59,7 @@ export default function PilotLoginPage() {
                 onChange={(event) => setCode(event.target.value)}
                 type="password"
                 className="input mt-2"
-                placeholder="fc-demo or driver-demo"
+                placeholder="fc-local or driver-local"
               />
             </label>
             <button
@@ -77,11 +77,11 @@ export default function PilotLoginPage() {
           <div className="mt-6 grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm sm:grid-cols-2">
             <div>
               <p className="font-black text-gray-900">FC fallback</p>
-              <code className="mt-1 block font-mono font-bold text-gray-700">fc-demo</code>
+              <code className="mt-1 block font-mono font-bold text-gray-700">fc-local</code>
             </div>
             <div>
               <p className="font-black text-gray-900">Driver fallback</p>
-              <code className="mt-1 block font-mono font-bold text-gray-700">driver-demo</code>
+              <code className="mt-1 block font-mono font-bold text-gray-700">driver-local</code>
             </div>
           </div>
 

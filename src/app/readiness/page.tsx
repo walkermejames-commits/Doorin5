@@ -1,81 +1,50 @@
-import { getPilotAudit } from "../../lib/pilot-audit";
 import Link from "next/link";
+import { CheckCircle2, CircleX } from "lucide-react";
+import { getPilotAudit } from "../../lib/pilot-audit";
+import { PageShell } from "../../components/ui/PageShell";
+import { SectionCard } from "../../components/ui/SectionCard";
+
+export const dynamic = "force-dynamic";
 
 export default async function ReadinessPage() {
   const audit = await getPilotAudit();
+  const green = audit.launchChecklist.filter((item) => item.ok).length;
+  const liveReady = audit.launchChecklist.every((item) => item.ok);
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Doorin5 Pilot Readiness</h1>
-        <Link href="/money" className="text-blue-600 hover:underline">Check money & revenue readiness →</Link>
+    <PageShell
+      eyebrow="Live launch blocker checklist"
+      title={liveReady ? "Green: ready for a controlled local launch." : "Red items remain before taking live money."}
+      intro={`${green} of ${audit.launchChecklist.length} launch checks are green. Local fallback can still be used for a no-secrets walkthrough.`}
+    >
+      <div className={`mb-6 rounded-2xl p-5 text-white ${liveReady ? "bg-[#0f6b4f]" : "bg-[#8f2345]"}`}>
+        <p className="text-sm font-black uppercase tracking-wide">Overall</p>
+        <p className="mt-1 text-2xl font-black">{liveReady ? "LIVE TEST READY" : "DO NOT TAKE LIVE PAYMENT YET"}</p>
+        <p className="mt-2 text-sm leading-6">Test locally now. Switch to real customers only when every row below is green.</p>
       </div>
 
-      <div className="bg-white border rounded-xl p-6">
-        <h2 className="text-xl font-semibold mb-4">Core Systems</h2>
-        <ul className="space-y-2">
-          {[
-            ["App boots", audit.appBoots],
-            ["Order creation path", audit.orderCreationReady],
-            ["Checkout handoff", audit.checkoutReady],
-            ["Tracking page", audit.trackingReady],
-            ["FC dispatch workflow", audit.fcDispatchReady],
-            ["Driver workflow", audit.driverWorkflowReady],
-            ["Restricted item verification", audit.restrictedItemVerificationReady],
-          ].map(([label, ok], i) => (
-            <li key={i} className="flex items-center gap-2">
-              <span className={ok ? "text-green-600" : "text-red-600"}>
-                {ok ? "✅" : "❌"}
-              </span>
-              <span>{label}</span>
-            </li>
+      <SectionCard title="Plain-English launch checks">
+        <div className="space-y-3">
+          {audit.launchChecklist.map((item) => (
+            <article key={item.label} className={`rounded-2xl border p-4 ${item.ok ? "border-emerald-200 bg-emerald-50" : "border-red-200 bg-red-50"}`}>
+              <div className="flex items-start gap-3">
+                {item.ok ? <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-700" size={22} /> : <CircleX className="mt-0.5 shrink-0 text-red-700" size={22} />}
+                <div>
+                  <h2 className={`font-black ${item.ok ? "text-emerald-900" : "text-red-900"}`}>{item.ok ? "GREEN" : "RED"} — {item.label}</h2>
+                  <p className="mt-1 text-sm leading-6 text-slate-700">{item.detail}</p>
+                  {!item.ok && item.action && <p className="mt-2 text-sm font-black text-red-800">Fix: {item.action}</p>}
+                </div>
+              </div>
+            </article>
           ))}
-        </ul>
-      </div>
-
-      <div className="bg-white border rounded-xl p-6">
-        <h2 className="text-xl font-semibold mb-4">Money & Revenue Readiness (NEW)</h2>
-        <ul className="space-y-2">
-          {[
-            ["Basket pricing + 20% markup ready", audit.basketPricingReady],
-            ["Product catalogue ready", audit.productCatalogueReady],
-            ["Fulfilment float system ready", audit.fulfilmentFloatReady],
-            ["Can take goods payment", audit.canTakeGoodsPayment],
-            ["Can reserve basket float", audit.canReserveBasketFloat],
-            ["Can take test payment", audit.canTakeTestPayment],
-            ["Can take live payment", audit.canTakeLivePayment],
-          ].map(([label, ok], i) => (
-            <li key={i} className="flex items-center gap-2">
-              <span className={ok ? "text-green-600" : "text-red-600"}>
-                {ok ? "✅" : "❌"}
-              </span>
-              <span>{label}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-4 text-sm text-gray-600">
-          Available fulfilment float: £{(audit.availableFulfilmentFloatPence / 100).toFixed(2)}<br />
-          Max safe first basket: £{((audit.maxSafeFirstBasketPence || 2500) / 100).toFixed(2)}<br />
-          Live launch risk: <span className="font-semibold">{audit.liveLaunchRiskLevel?.toUpperCase()}</span>
         </div>
-      </div>
+      </SectionCard>
 
-      {audit.firstRevenueBlockers?.length > 0 && (
-        <div className="bg-yellow-50 border border-yellow-300 rounded-xl p-6">
-          <h3 className="font-semibold text-yellow-800 mb-2">First Revenue Blockers</h3>
-          <ul className="list-disc pl-5 text-sm">
-            {audit.firstRevenueBlockers.map((b: string, i: number) => (
-              <li key={i}>{b}</li>
-            ))}
-          </ul>
-          <p className="mt-3 text-sm font-medium">Next action: {audit.firstRevenueNextAction}</p>
-        </div>
-      )}
-
-      <div className="text-xs text-gray-500">
-        Last checked: {new Date().toLocaleString()}<br />
-        <Link href="/fc" className="text-blue-600">Go to FC dashboard →</Link>
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        <Link href="/pilot/walkthrough" className="rounded-xl bg-[#0f6b4f] px-5 py-4 text-center font-black text-white">James&apos;s walkthrough</Link>
+        <Link href="/money" className="rounded-xl bg-[#241124] px-5 py-4 text-center font-black text-white">Money readiness</Link>
+        <Link href="/fc" className="rounded-xl border border-[#d8cdbd] bg-white px-5 py-4 text-center font-black">Open FC</Link>
       </div>
-    </div>
+    </PageShell>
   );
 }

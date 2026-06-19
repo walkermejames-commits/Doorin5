@@ -1,8 +1,8 @@
-import { demoOrders } from "./mock-orders";
+import { localFallbackSeedOrders } from "./local-fallback-store";
 import { nextStatuses, statusLabels } from "./local-delivery";
 
 export function getDriverDashboardRows() {
-  return demoOrders
+  return localFallbackSeedOrders
     .filter((order) => order.paymentStatus === "paid" && ["assigned", "accepted", "shopping", "collected", "en_route", "delivered"].includes(order.status))
     .map((order) => {
     const next = nextStatuses[order.status];

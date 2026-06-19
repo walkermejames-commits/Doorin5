@@ -17,19 +17,20 @@ const env = {
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? '',
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY ?? '',
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET ?? '',
-  FC_ACCESS_CODE: process.env.FC_ACCESS_CODE ?? 'fc-demo',
-  DRIVER_ACCESS_CODE: process.env.DRIVER_ACCESS_CODE ?? 'driver-demo',
+  FC_ACCESS_CODE: process.env.FC_ACCESS_CODE ?? 'fc-local',
+  DRIVER_ACCESS_CODE: process.env.DRIVER_ACCESS_CODE ?? 'driver-local',
 };
 
 const checks = [
   { path: '/', text: 'Doorin5' },
   { path: '/order', text: 'FC will confirm your price before you pay' },
-  { path: '/fc', text: 'FC control centre' },
-  { path: '/driver', text: 'Driver run sheet' },
-  { path: '/quote/demo-1001', text: 'Customer quote' },
-  { path: '/track/demo-1002', text: 'demo-1002' },
+  { path: '/fc', text: 'Enter the pilot access code' },
+  { path: '/driver', text: 'Enter the pilot access code' },
+  { path: '/quote/local-1001', text: 'Customer quote' },
+  { path: '/track/local-1002', text: 'Customer tracking' },
+  { path: '/pilot/walkthrough', text: 'Run one complete paid-order rehearsal' },
   { path: '/api/health', json: true },
-  { path: '/api/orders/demo-1002', json: true },
+  { path: '/api/orders/local-1002', json: true },
 ];
 
 await access(path.join(cwd, '.next', 'BUILD_ID')).catch(() => {

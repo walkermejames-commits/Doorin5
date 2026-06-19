@@ -403,7 +403,7 @@ function JobCard({
 }
 
 function paymentLabel(status?: string) {
-  return status === 'mock_paid' ? 'test paid' : status ?? 'unpaid';
+  return status ?? 'unpaid';
 }
 
 function buildMapsLink(query: string) {

@@ -10,8 +10,8 @@ const links = [
   { href: '/order', label: 'Order', icon: ClipboardList },
   { href: '/fc', label: 'FC', icon: PackageCheck },
   { href: '/driver', label: 'Driver', icon: Bike },
-  { href: '/quote/demo-1001', label: 'Quote', icon: Sparkles },
-  { href: '/track/demo-1002', label: 'Track', icon: MapPinned },
+  { href: '/quote/local-1001', label: 'Quote', icon: Sparkles },
+  { href: '/track/local-1002', label: 'Track', icon: MapPinned },
 ];
 
 export function AppNav() {
@@ -34,7 +34,7 @@ export function AppNav() {
 
         <div className="flex flex-wrap gap-2 pb-1 lg:justify-center lg:pb-0">
           {links.map((link) => {
-            const active = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href.split('/demo')[0]));
+            const active = pathname === link.href || (link.href !== '/' && pathname.startsWith(link.href.split('/local-')[0]));
             const Icon = link.icon;
 
             return (

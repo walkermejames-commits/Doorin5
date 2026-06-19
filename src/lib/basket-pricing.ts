@@ -1,12 +1,26 @@
-import { getProductById, Product } from './product-catalog';
+import { getProductById } from './product-catalog';
 import { estimateDeliveryFee } from './local-delivery';
 
 export interface BasketItem {
   productId?: string;
   customItemName?: string;
+  name?: string;
   quantity: number;
   rrpPence?: number; // for custom items
+  markupPercent?: number;
   ageRestricted?: boolean;
+}
+
+export interface PricedBasketItem {
+  productId?: string;
+  name: string;
+  quantity: number;
+  rrpPence: number;
+  sellPricePence: number;
+  markupPercent: number;
+  lineRrpTotalPence: number;
+  lineSellTotalPence: number;
+  ageRestricted: boolean;
 }
 
 export interface BasketTotals {
@@ -21,6 +35,8 @@ export interface BasketTotals {
   warnings: string[];
   hasRestrictedItems: boolean;
   hasUnverifiedRrp: boolean;
+  pricingReady: boolean;
+  pricedItems: PricedBasketItem[];
 }
 
 export interface BasketOptions {
@@ -29,8 +45,8 @@ export interface BasketOptions {
   idCheckFeePence?: number; // default 200
 }
 
-const DEFAULT_ID_CHECK_FEE_PENCE = 200;
-const DEFAULT_MARKUP_PERCENT = 20;
+export const DEFAULT_ID_CHECK_FEE_PENCE = 200;
+export const DEFAULT_MARKUP_PERCENT = 20;
 
 export function calculateBasketTotals(
   items: BasketItem[],
@@ -38,17 +54,24 @@ export function calculateBasketTotals(
 ): BasketTotals {
   const warnings: string[] = [];
   let goodsSubtotalRrpPence = 0;
+  let goodsSellTotalPence = 0;
   let hasRestrictedItems = false;
   let hasUnverifiedRrp = false;
+  const pricedItems: PricedBasketItem[] = [];
 
   for (const item of items) {
-    let itemRrp = item.rrpPence || 0;
+    const quantity = Number.isFinite(item.quantity) ? Math.max(1, Math.floor(item.quantity)) : 1;
+    let itemName = item.customItemName || item.name || 'Custom item';
+    let itemRrp = Math.max(0, Math.round(item.rrpPence || 0));
+    let markupPercent = Number.isFinite(item.markupPercent) ? Math.max(0, item.markupPercent as number) : DEFAULT_MARKUP_PERCENT;
     let itemAgeRestricted = item.ageRestricted || false;
 
     if (item.productId) {
       const product = getProductById(item.productId);
       if (product) {
+        itemName = product.name;
         itemRrp = product.rrpPence;
+        markupPercent = product.markupPercent;
         itemAgeRestricted = product.ageRestricted;
         if (product.sourceNote.includes('starter estimate')) {
           hasUnverifiedRrp = true;
@@ -69,11 +92,25 @@ export function calculateBasketTotals(
       hasRestrictedItems = true;
     }
 
-    goodsSubtotalRrpPence += itemRrp * item.quantity;
+    const sellPricePence = itemRrp > 0 ? itemRrp + Math.round(itemRrp * (markupPercent / 100)) : 0;
+    const lineRrpTotalPence = itemRrp * quantity;
+    const lineSellTotalPence = sellPricePence * quantity;
+    goodsSubtotalRrpPence += lineRrpTotalPence;
+    goodsSellTotalPence += lineSellTotalPence;
+    pricedItems.push({
+      productId: item.productId,
+      name: itemName,
+      quantity,
+      rrpPence: itemRrp,
+      sellPricePence,
+      markupPercent,
+      lineRrpTotalPence,
+      lineSellTotalPence,
+      ageRestricted: itemAgeRestricted,
+    });
   }
 
-  const goodsMarkupPence = Math.round(goodsSubtotalRrpPence * (DEFAULT_MARKUP_PERCENT / 100));
-  const goodsSellTotalPence = goodsSubtotalRrpPence + goodsMarkupPence;
+  const goodsMarkupPence = goodsSellTotalPence - goodsSubtotalRrpPence;
 
   const deliveryFeePence = estimateDeliveryFee(options.postcode, options.isWiderArea || false);
 
@@ -85,13 +122,15 @@ export function calculateBasketTotals(
     warnings.push('Order contains age-restricted item(s) - ID check required (+£2 fee)');
   }
 
-  const customerTotalPence = goodsSubtotalRrpPence + goodsMarkupPence + deliveryFeePence + idCheckFeePence;
+  const customerTotalPence = goodsSellTotalPence + deliveryFeePence + idCheckFeePence;
   const shopFloatRequiredPence = goodsSubtotalRrpPence;
   const estimatedGrossProfitPence = goodsMarkupPence + deliveryFeePence + idCheckFeePence;
 
   if (goodsSubtotalRrpPence === 0) {
-    warnings.push('Basket is empty - add items before checkout');
+    warnings.push('Basket needs an FC-confirmed goods price before checkout');
   }
+
+  const pricingReady = pricedItems.length > 0 && pricedItems.every((item) => item.rrpPence > 0 && item.sellPricePence > 0);
 
   return {
     goodsSubtotalRrpPence,
@@ -105,6 +144,8 @@ export function calculateBasketTotals(
     warnings,
     hasRestrictedItems,
     hasUnverifiedRrp,
+    pricingReady,
+    pricedItems,
   };
 }
 

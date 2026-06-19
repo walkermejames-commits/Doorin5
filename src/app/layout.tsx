@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type React from "react";
 import { AppNav } from "../components/AppNav";
-import { DemoBanner } from "../components/ui/DemoBanner";
+import { LocalFallbackBanner } from "../components/ui/LocalFallbackBanner";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="bg-[#f6f7f2] text-gray-950 antialiased">
-        <DemoBanner />
+        <LocalFallbackBanner />
         <AppNav />
         {children}
       </body>

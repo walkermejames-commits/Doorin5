@@ -1,13 +1,13 @@
-import { completeDemoPaymentResponse } from "../../../../lib/api/complete-payment";
-import { isDemoMode } from "../../../../lib/demo-mode";
+import { completeLocalFallbackPayment } from "../../../../lib/api/complete-payment";
+import { isLocalFallbackMode } from "../../../../lib/local-fallback";
 import { jsonError, jsonOk } from "../../../../lib/http";
 import { markPaymentComplete } from "../../../../lib/order-repository";
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
 
-  if (isDemoMode()) {
-    return jsonOk({ mode: "local_fallback", ...completeDemoPaymentResponse(body) }, { status: 201 });
+  if (isLocalFallbackMode()) {
+    return jsonOk({ mode: "local_fallback", ...completeLocalFallbackPayment(body) }, { status: 201 });
   }
 
   const stripeKey = process.env.STRIPE_SECRET_KEY ?? "";

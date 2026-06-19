@@ -16,10 +16,16 @@ import { createSupabaseServerClient } from "./supabase-server";
 
 type SupabaseOrderItemRow = {
   id?: string;
+  product_id?: string | null;
   name: string;
   quantity: number;
   notes?: string | null;
   age_restricted?: boolean | null;
+  rrp_pence?: number | null;
+  sell_price_pence?: number | null;
+  markup_percent?: number | null;
+  line_rrp_total_pence?: number | null;
+  line_sell_total_pence?: number | null;
 };
 
 type SupabaseQuoteRow = {
@@ -51,6 +57,14 @@ type SupabaseOrderRow = {
   notes?: string | null;
   status: OrderStatus;
   estimated_fee_pence?: number | null;
+  goods_subtotal_rrp_pence?: number | null;
+  goods_markup_pence?: number | null;
+  goods_sell_total_pence?: number | null;
+  delivery_fee_pence?: number | null;
+  id_check_fee_pence?: number | null;
+  customer_total_pence?: number | null;
+  shop_float_required_pence?: number | null;
+  estimated_gross_profit_pence?: number | null;
   age_check_required: boolean;
   created_at: string;
   updated_at?: string | null;
@@ -149,6 +163,15 @@ export function mapSupabaseOrder(row: SupabaseOrderRow): DeliveryOrder {
     quote,
     status: row.status,
     estimatedFeePence: row.estimated_fee_pence ?? quote?.deliveryFeePence ?? 0,
+    goodsSubtotalRrpPence: row.goods_subtotal_rrp_pence ?? 0,
+    goodsMarkupPence: row.goods_markup_pence ?? 0,
+    goodsSellTotalPence: row.goods_sell_total_pence ?? 0,
+    deliveryFeePence: row.delivery_fee_pence ?? row.estimated_fee_pence ?? 0,
+    idCheckFeePence: row.id_check_fee_pence ?? 0,
+    customerTotalPence: row.customer_total_pence ?? quote?.totalPence ?? 0,
+    shopFloatRequiredPence: row.shop_float_required_pence ?? 0,
+    estimatedGrossProfitPence: row.estimated_gross_profit_pence ?? 0,
+    pricingReady: Boolean(row.customer_total_pence && row.customer_total_pence > 0 && (row.goods_sell_total_pence ?? 0) > 0),
     ageCheckRequired: row.age_check_required,
     createdAt: row.created_at,
     updatedAt: row.updated_at ?? undefined,
@@ -163,10 +186,16 @@ export function mapSupabaseOrder(row: SupabaseOrderRow): DeliveryOrder {
 function mapSupabaseOrderItem(row: SupabaseOrderItemRow): OrderItem {
   return {
     id: row.id,
+    productId: row.product_id ?? undefined,
     name: row.name,
     quantity: row.quantity,
     notes: row.notes ?? undefined,
     ageRestricted: Boolean(row.age_restricted),
+    rrpPence: row.rrp_pence ?? 0,
+    sellPricePence: row.sell_price_pence ?? 0,
+    markupPercent: row.markup_percent ?? 20,
+    lineRrpTotalPence: row.line_rrp_total_pence ?? 0,
+    lineSellTotalPence: row.line_sell_total_pence ?? 0,
   };
 }
 
@@ -180,7 +209,7 @@ function mapSupabaseDriver(row: SupabaseDriverRow): DriverProfile {
   };
 }
 
-const orderSelect = "*, delivery_order_items(id, name, quantity, notes, age_restricted), delivery_quotes(*)";
+const orderSelect = "*, delivery_order_items(id, product_id, name, quantity, notes, age_restricted, rrp_pence, sell_price_pence, markup_percent, line_rrp_total_pence, line_sell_total_pence), delivery_quotes(*)";
 
 export async function createOrderWithItems(input: CreateOrderInput) {
   const supabase = createSupabaseServerClient();
@@ -199,10 +228,18 @@ export async function createOrderWithItems(input: CreateOrderInput) {
       postcode: requestOrder.dropoffPostcode,
       urgency: requestOrder.urgency,
       notes: requestOrder.notes,
-      status: "request_submitted",
+      status: requestOrder.status,
       estimated_fee_pence: requestOrder.estimatedFeePence,
+      goods_subtotal_rrp_pence: requestOrder.goodsSubtotalRrpPence,
+      goods_markup_pence: requestOrder.goodsMarkupPence,
+      goods_sell_total_pence: requestOrder.goodsSellTotalPence,
+      delivery_fee_pence: requestOrder.deliveryFeePence,
+      id_check_fee_pence: requestOrder.idCheckFeePence,
+      customer_total_pence: requestOrder.customerTotalPence,
+      shop_float_required_pence: requestOrder.shopFloatRequiredPence,
+      estimated_gross_profit_pence: requestOrder.estimatedGrossProfitPence,
       age_check_required: requestOrder.ageCheckRequired,
-      payment_status: "unpaid",
+      payment_status: requestOrder.paymentStatus,
     })
     .select("*")
     .single();
@@ -212,17 +249,36 @@ export async function createOrderWithItems(input: CreateOrderInput) {
   const { error: itemError } = await supabase.from("delivery_order_items").insert(
     requestOrder.items.map((item) => ({
       order_id: order.id,
+      product_id: item.productId,
       name: item.name,
       quantity: item.quantity,
       notes: item.notes,
       age_restricted: Boolean(item.ageRestricted),
+      rrp_pence: item.rrpPence,
+      sell_price_pence: item.sellPricePence,
+      markup_percent: item.markupPercent,
+      line_rrp_total_pence: item.lineRrpTotalPence,
+      line_sell_total_pence: item.lineSellTotalPence,
     }))
   );
 
-  if (itemError) throw itemError;
+  if (itemError) {
+    await supabase.from("delivery_orders").delete().eq("id", order.id);
+    throw itemError;
+  }
 
-  await insertStatusEvent(order.id, null, "request_submitted", "customer", "Customer submitted request for FC quote.");
-  await insertEventLog("customer", "request_submitted", "order", order.id, { itemCount: requestOrder.items.length });
+  await insertStatusEvent(
+    order.id,
+    null,
+    requestOrder.status,
+    "customer",
+    requestOrder.pricingReady ? "Customer submitted a priced catalogue basket ready for upfront payment." : "Customer submitted request for FC quote."
+  );
+  await insertEventLog("customer", "request_submitted", "order", order.id, {
+    itemCount: requestOrder.items.length,
+    customerTotalPence: requestOrder.customerTotalPence,
+    pricingReady: requestOrder.pricingReady,
+  });
   return getOrderById(order.id);
 }
 
@@ -384,6 +440,13 @@ export async function sendQuoteForOrder(input: QuoteInput) {
     .update({
       status: "quote_sent",
       estimated_fee_pence: quotePayload.delivery_fee_pence,
+      goods_subtotal_rrp_pence: quotePayload.item_estimate_pence,
+      goods_markup_pence: quotePayload.service_fee_pence,
+      goods_sell_total_pence: quotePayload.item_estimate_pence + quotePayload.service_fee_pence,
+      delivery_fee_pence: quotePayload.delivery_fee_pence,
+      customer_total_pence: totalPence,
+      shop_float_required_pence: quotePayload.item_estimate_pence,
+      estimated_gross_profit_pence: quotePayload.service_fee_pence + quotePayload.delivery_fee_pence,
       updated_at: new Date().toISOString(),
     })
     .eq("id", input.orderId);
@@ -450,9 +513,21 @@ export async function rejectQuoteForOrder(orderId: string) {
 
 export async function markPaymentComplete(orderId: string, quoteId?: string | null, details: Record<string, unknown> = {}) {
   const order = await getOrderById(orderId);
+  if (order.paymentStatus === "paid") return order;
+
+  const expectedAmountPence = order.quote?.quoteStatus === "accepted" ? order.quote.totalPence : order.customerTotalPence;
+  const receivedAmountPence = typeof details.amountTotal === "number" ? details.amountTotal : undefined;
+  const receivedCurrency = typeof details.currency === "string" ? details.currency.toLowerCase() : undefined;
+  if (expectedAmountPence && receivedAmountPence !== undefined && receivedAmountPence !== expectedAmountPence) {
+    throw new Error(`Stripe amount mismatch for order ${orderId}.`);
+  }
+  if (receivedCurrency && receivedCurrency !== "gbp") {
+    throw new Error(`Stripe currency mismatch for order ${orderId}.`);
+  }
+
   const supabase = createSupabaseServerClient();
   const stripeSessionId = typeof details.sessionId === "string" ? details.sessionId : undefined;
-  const { error } = await supabase
+  const { data: changedRows, error } = await supabase
     .from("delivery_orders")
     .update({
       payment_status: "paid",
@@ -460,8 +535,11 @@ export async function markPaymentComplete(orderId: string, quoteId?: string | nu
       stripe_session_id: stripeSessionId,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", orderId);
+    .eq("id", orderId)
+    .neq("payment_status", "paid")
+    .select("id");
   if (error) throw error;
+  if (!changedRows?.length) return getOrderById(orderId);
 
   await insertStatusEvent(orderId, order.status, "paid", "system", "Checkout completed.");
   await insertEventLog("system", "stripe_checkout_completed", "payment", orderId, { quoteId, stripeSessionId, ...details });

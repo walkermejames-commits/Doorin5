@@ -61,19 +61,41 @@ export function QuoteClient({ orderId }: { orderId: string }) {
       }));
 
       if (action === "accept") {
-        const checkout = await fetch("/api/checkout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ orderId }),
-        });
-        const checkoutEnvelope = await checkout.json();
-        const checkoutData = checkoutEnvelope.data ?? checkoutEnvelope;
-        if (!checkout.ok) throw new Error(checkoutEnvelope.error ?? "Checkout could not be created.");
-        if (checkoutData.checkoutUrl) window.location.assign(checkoutData.checkoutUrl);
+        await startCheckout();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Quote action failed.");
     } finally {
+      setBusy("");
+    }
+  }
+
+  async function startCheckout() {
+    setBusy("checkout");
+    setError("");
+    try {
+      const checkout = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const checkoutEnvelope = await checkout.json();
+      const checkoutData = checkoutEnvelope.data ?? checkoutEnvelope;
+      if (!checkout.ok) throw new Error(checkoutEnvelope.error ?? "Checkout could not be created.");
+      if (checkoutData.checkoutUrl) {
+        window.location.assign(checkoutData.checkoutUrl);
+        return;
+      }
+      const completion = await fetch("/api/payments/complete-test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId, providerSessionId: checkoutData.id }),
+      });
+      const completionEnvelope = await completion.json();
+      if (!completion.ok) throw new Error(completionEnvelope.error ?? "Local test payment could not be completed.");
+      window.location.assign(`/track/${orderId}?checkout=local_fallback`);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Checkout could not be created.");
       setBusy("");
     }
   }
@@ -135,7 +157,7 @@ export function QuoteClient({ orderId }: { orderId: string }) {
                     </ActionButton>
                   </div>
                 )}
-                {quote.quoteStatus === "accepted" && <ActionButton onClick={() => quoteAction("accept")} tone="primary">Continue to payment</ActionButton>}
+                {quote.quoteStatus === "accepted" && <ActionButton onClick={startCheckout} disabled={Boolean(busy)} tone="primary">Continue to payment</ActionButton>}
               </div>
             )}
           </SectionCard>
