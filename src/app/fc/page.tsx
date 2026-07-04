@@ -141,12 +141,12 @@ export default function FcDashboard() {
         title="FC control centre"
         intro="Review customer requests, build quotes, wait for payment, then dispatch paid jobs to drivers."
       >
-      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-[#eadfce] bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 flex flex-col gap-3 rounded-lg border border-[var(--duck-bronze)] bg-[var(--duck-background-panel)] p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="text-sm font-black text-[#241124]">Pilot readiness</p>
-          <p className="text-sm text-[#726456]">Check env setup, pilot mode, Stripe, Supabase and production blockers before showing the app.</p>
+          <p className="text-sm font-black text-[var(--duck-cream)]">Pilot readiness</p>
+          <p className="text-sm text-[var(--duck-text-muted)]">Check env setup, pilot mode, Stripe, Supabase and production blockers before showing the app.</p>
         </div>
-        <Link href="/readiness" className="rounded-xl bg-[#241124] px-4 py-3 text-center text-sm font-black text-white">
+        <Link href="/readiness" className="rounded-lg border border-[var(--duck-bronze)] bg-[var(--duck-velvet)] px-4 py-3 text-center text-sm font-black text-[var(--duck-cream)]">
           Open readiness
         </Link>
       </div>
@@ -158,9 +158,9 @@ export default function FcDashboard() {
         <MetricCard label="Exceptions" value={String(queues.exceptions.length)} icon={ShieldAlert} />
       </section>
 
-      {loading && <p className="mt-5 flex items-center gap-2 rounded-2xl bg-white p-4 text-sm font-bold text-[#726456]"><Loader2 className="animate-spin" size={18} /> Loading operations</p>}
-      {message && <p className="mt-5 rounded-2xl bg-[#e8f4ed] p-4 text-sm font-bold text-[#0f6b4f]">{message}</p>}
-      {error && <p className="mt-5 rounded-2xl bg-red-50 p-4 text-sm font-bold text-red-700">{error}</p>}
+      {loading && <p className="mt-5 flex items-center gap-2 rounded-lg bg-[rgba(255,255,255,0.05)] p-4 text-sm font-bold text-[var(--duck-text-muted)]"><Loader2 className="animate-spin" size={18} /> Loading operations</p>}
+      {message && <p className="mt-5 rounded-lg border border-[var(--duck-bronze)] bg-[rgba(201,164,93,0.12)] p-4 text-sm font-bold text-[var(--duck-gold)]">{message}</p>}
+      {error && <p className="mt-5 rounded-lg bg-[rgba(168,75,75,0.16)] p-4 text-sm font-bold text-[#f0b0a8]">{error}</p>}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_0.9fr]">
         <SectionCard title="New requests and quote builder" intro="Start review, price the errand, then send the quote link.">
@@ -226,12 +226,12 @@ export default function FcDashboard() {
 
 function OrderCard({ order, children }: { order: FcOrder; children?: React.ReactNode }) {
   return (
-    <article className="rounded-2xl border border-[#eadfce] bg-[#fffaf1] p-4">
+    <article className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(255,255,255,0.05)] p-4">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <p className="text-xs font-black uppercase text-[#726456]">{order.id}</p>
+          <p className="text-xs font-black uppercase text-[var(--duck-text-muted)]">{order.id}</p>
           <h3 className="text-lg font-black">{order.customerName}</h3>
-          <p className="mt-1 text-sm text-[#726456]">{order.pickupHint}</p>
+          <p className="mt-1 text-sm text-[var(--duck-text-muted)]">{order.pickupHint}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <StatusPill status={order.status} />
@@ -245,13 +245,13 @@ function OrderCard({ order, children }: { order: FcOrder; children?: React.React
       </div>
       <ul className="mt-3 space-y-2">
         {order.items.map((item) => (
-          <li key={`${order.id}-${item.name}`} className="rounded-xl bg-white p-3 text-sm font-semibold">
+          <li key={`${order.id}-${item.name}`} className="rounded-lg bg-[rgba(255,255,255,0.05)] p-3 text-sm font-semibold">
             {item.name} x{item.quantity}{item.ageRestricted ? " - ID check" : ""}
-            {item.notes ? <span className="block text-xs text-[#726456]">{item.notes}</span> : null}
+            {item.notes ? <span className="block text-xs text-[var(--duck-text-muted)]">{item.notes}</span> : null}
           </li>
         ))}
       </ul>
-      {order.ageCheckRequired && <p className="mt-3 flex items-center gap-2 rounded-xl bg-[#fff2d5] p-3 text-sm font-black text-[#7a4f00]"><AlertTriangle size={16} /> Age restriction warning</p>}
+      {order.ageCheckRequired && <p className="mt-3 flex items-center gap-2 rounded-lg border border-[var(--duck-bronze)] bg-[rgba(197,139,67,0.14)] p-3 text-sm font-black text-[#e3bf79]"><AlertTriangle size={16} /> Age restriction warning</p>}
       {children}
     </article>
   );
@@ -275,9 +275,9 @@ function paymentLabel(status?: string) {
 
 function Info({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-white p-3">
-      <p className="text-xs font-black uppercase tracking-wide text-[#726456]">{label}</p>
-      <p className="mt-1 font-semibold text-[#241124]">{value}</p>
+    <div className="rounded-lg bg-[rgba(255,255,255,0.05)] p-3">
+      <p className="text-xs font-black uppercase tracking-wide text-[var(--duck-text-muted)]">{label}</p>
+      <p className="mt-1 font-semibold text-[var(--duck-cream)]">{value}</p>
     </div>
   );
 }
@@ -285,12 +285,12 @@ function Info({ label, value }: { label: string; value: string }) {
 function MoneyField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className="text-xs font-black uppercase text-[#726456]">{label}</span>
+      <span className="text-xs font-black uppercase text-[var(--duck-text-muted)]">{label}</span>
       <input value={value} onChange={(event) => onChange(event.target.value)} type="number" min={0} className="input mt-1" />
     </label>
   );
 }
 
 function Empty({ label }: { label: string }) {
-  return <p className="rounded-2xl border border-dashed border-[#d8cdbd] bg-white/70 p-4 text-sm font-bold text-[#726456]">{label}</p>;
+  return <p className="rounded-lg border border-dashed border-[var(--duck-bronze)] bg-white/5 p-4 text-sm font-bold text-[var(--duck-text-muted)]">{label}</p>;
 }

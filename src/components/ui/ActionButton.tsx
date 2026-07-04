@@ -12,14 +12,14 @@ type ActionButtonProps = {
 };
 
 const tones = {
-  primary: "bg-[#0f6b4f] text-white hover:bg-[#0b543f]",
-  secondary: "bg-[#f1c979] text-[#241124] hover:bg-[#e8b85d]",
-  dark: "bg-[#241124] text-white hover:bg-[#341932]",
-  ghost: "border border-[#d8cdbd] bg-white/70 text-[#241124] hover:border-[#0f6b4f]",
+  primary: "border border-[var(--duck-bronze)] bg-[var(--duck-velvet)] text-[var(--duck-cream)] hover:bg-[var(--duck-velvet-dark)]",
+  secondary: "border border-[var(--duck-gold)] bg-[var(--duck-gold)] text-[#080606] hover:bg-[#d7b98a]",
+  dark: "border border-[var(--duck-bronze)] bg-[var(--duck-background-panel)] text-[var(--duck-cream)] hover:bg-[var(--duck-background-panel-soft)]",
+  ghost: "border border-[var(--duck-bronze)] bg-white/10 text-[var(--duck-cream)] hover:border-[var(--duck-gold)]",
 };
 
 export function ActionButton({ children, href, type = "button", onClick, disabled, tone = "primary", className = "" }: ActionButtonProps) {
-  const classes = `inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-black transition disabled:cursor-not-allowed disabled:bg-slate-300 ${tones[tone]} ${className}`;
+  const classes = `inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 py-3 text-sm font-black transition disabled:cursor-not-allowed disabled:opacity-50 ${tones[tone]} ${className}`;
 
   if (href) {
     return (
