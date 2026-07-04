@@ -167,9 +167,9 @@ export default function OrderPage() {
         <div className="grid gap-6 lg:grid-cols-[1fr_0.44fr]">
           <SectionCard title="Payment panel" intro="Pay the delivery fee to unlock FC dispatch and driver progress in the pilot loop.">
             <div className="space-y-5">
-              <div className="rounded-2xl bg-[#e8f4ed] p-4">
-                <p className="text-xs font-black uppercase text-[#0f6b4f]">Created order ID</p>
-                <p className="mt-1 break-all text-2xl font-black text-[#12382d]">{createdOrder.id}</p>
+              <div className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(201,164,93,0.12)] p-4">
+                <p className="text-xs font-black uppercase text-[var(--duck-gold)]">Created order ID</p>
+                <p className="mt-1 break-all text-2xl font-black text-[var(--duck-cream)]">{createdOrder.id}</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <MiniMetric label="Estimated delivery fee" value={formatMoney(createdOrder.estimatedFeePence)} />
@@ -178,12 +178,12 @@ export default function OrderPage() {
               </div>
 
               {createdOrder.ageCheckRequired && (
-                <p className="rounded-2xl bg-[#fff2d5] p-4 text-sm font-black leading-6 text-[#7a4f00]">
+                <p className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(197,139,67,0.14)] p-4 text-sm font-black leading-6 text-[#e3bf79]">
                   This order includes a restricted item. FC will keep it visible as an exception, and the driver cannot complete handover until ID is confirmed.
                 </p>
               )}
 
-              {checkoutError && <p className="rounded-2xl bg-red-50 p-4 text-sm font-bold text-red-700">{checkoutError}</p>}
+              {checkoutError && <p className="rounded-lg bg-[rgba(168,75,75,0.16)] p-4 text-sm font-bold text-[#f0b0a8]">{checkoutError}</p>}
 
               {!checkoutSession && !paymentComplete && (
                 <ActionButton onClick={startCheckout} disabled={checkoutLoading} tone="primary" className="w-full sm:w-fit">
@@ -193,9 +193,9 @@ export default function OrderPage() {
               )}
 
               {checkoutSession?.provider === "local_fallback" && !paymentComplete && (
-                <div className="rounded-2xl border border-[#eadfce] bg-[#fffaf1] p-4">
-                  <p className="text-sm font-black text-[#241124]">Sandbox checkout is ready.</p>
-                  <p className="mt-2 text-sm leading-6 text-[#726456]">
+                <div className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(255,255,255,0.05)] p-4">
+                  <p className="text-sm font-black text-[var(--duck-cream)]">Sandbox checkout is ready.</p>
+                  <p className="mt-2 text-sm leading-6 text-[var(--duck-text-muted)]">
                     Stripe is not configured, so this local fallback uses a safe test payment step for {formatMoney(checkoutSession.amountTotalPence)}.
                   </p>
                   <ActionButton onClick={completeDemoPayment} disabled={paymentLoading} tone="dark" className="mt-4 w-full sm:w-fit">
@@ -206,8 +206,8 @@ export default function OrderPage() {
               )}
 
               {paymentComplete && (
-                <div className="rounded-2xl bg-[#e8f4ed] p-5">
-                  <p className="flex items-center gap-2 text-lg font-black text-[#0f6b4f]">
+                <div className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(201,164,93,0.12)] p-5">
+                  <p className="flex items-center gap-2 text-lg font-black text-[var(--duck-gold)]">
                     <CheckCircle2 size={20} />
                     Test payment complete
                   </p>
@@ -224,7 +224,7 @@ export default function OrderPage() {
           </SectionCard>
 
           <SectionCard title="Still want the FC quote path?">
-            <p className="text-sm leading-6 text-[#726456]">
+            <p className="text-sm leading-6 text-[var(--duck-text-muted)]">
               The quote page remains available for the FC-led flow. For a quick investor or friend walkthrough, the payment panel lets you move straight into dispatch and driver tracking.
             </p>
             <ActionButton href={`/quote/${createdOrder.id}`} tone="ghost" className="mt-4 w-full">
@@ -257,12 +257,12 @@ export default function OrderPage() {
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-lg font-black">Items/products wanted</h2>
-                <button type="button" onClick={() => setItems((current) => [...current, { ...blankItem }])} className="inline-flex items-center gap-2 rounded-xl border border-[#d8cdbd] bg-white px-3 py-2 text-sm font-black">
+                <button type="button" onClick={() => setItems((current) => [...current, { ...blankItem }])} className="inline-flex items-center gap-2 rounded-lg border border-[var(--duck-bronze)] bg-white/10 px-3 py-2 text-sm font-black text-[var(--duck-cream)]">
                   <Plus size={16} /> Add item
                 </button>
               </div>
               {items.map((item, index) => (
-                <div key={index} className="rounded-2xl border border-[#eadfce] bg-[#fffaf1] p-4">
+                <div key={index} className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(255,255,255,0.05)] p-4">
                   <div className="grid gap-3 sm:grid-cols-[1fr_96px_44px]">
                     <Field label={`Item ${index + 1}`}>
                       <input value={item.name} onChange={(event) => updateItem(index, { name: event.target.value })} className="input" placeholder="Milk, prescription, takeaway order" />
@@ -270,14 +270,14 @@ export default function OrderPage() {
                     <Field label="Qty">
                       <input type="number" min={1} value={item.quantity} onChange={(event) => updateItem(index, { quantity: Number(event.target.value) })} className="input" />
                     </Field>
-                    <button type="button" onClick={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="mt-7 flex h-12 items-center justify-center rounded-xl border border-[#eadfce] bg-white text-[#7a294f]" aria-label="Remove item">
+                    <button type="button" onClick={() => setItems((current) => current.filter((_, itemIndex) => itemIndex !== index))} className="mt-7 flex h-12 items-center justify-center rounded-lg border border-[var(--duck-bronze)] bg-white/10 text-[#f0b0a8]" aria-label="Remove item">
                       <Trash2 size={17} />
                     </button>
                   </div>
                   <Field label="Substitution notes">
                     <input value={item.notes} onChange={(event) => updateItem(index, { notes: event.target.value })} className="input" placeholder="Brand, size, backup choice, collection reference" />
                   </Field>
-                  <label className="mt-3 flex items-center gap-3 text-sm font-bold text-[#5f5260]">
+                  <label className="mt-3 flex items-center gap-3 text-sm font-bold text-[var(--duck-text-muted)]">
                     <input type="checkbox" checked={item.ageRestricted} onChange={(event) => updateItem(index, { ageRestricted: event.target.checked })} />
                     Age-restricted item
                   </label>
@@ -302,9 +302,9 @@ export default function OrderPage() {
                 </Field>
               </div>
             </div>
-            {!serviceAreaOk && <p className="rounded-2xl bg-[#fff2d5] p-4 text-sm font-bold text-[#7a4f00]">Doorin5 is currently focused on TN1, TN2, TN3, TN4, TN9 and TN10.</p>}
+            {!serviceAreaOk && <p className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(197,139,67,0.14)] p-4 text-sm font-bold text-[#e3bf79]">Doorin5 is currently focused on TN1, TN2, TN3, TN4, TN9 and TN10.</p>}
             {ageCheckRequired && (
-              <p className="rounded-2xl border border-[#f1c979] bg-[#fff2d5] p-4 text-sm font-black leading-6 text-[#7a4f00]">
+              <p className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(197,139,67,0.14)] p-4 text-sm font-black leading-6 text-[#e3bf79]">
                 Restricted item selected: the FC team will treat this as an exception, add ID-check handling to the fee, and the driver must confirm valid ID before completion.
               </p>
             )}
@@ -325,7 +325,7 @@ export default function OrderPage() {
               <textarea value={deliveryNotes} onChange={(event) => setDeliveryNotes(event.target.value)} className="input min-h-28" placeholder="Access code, parking, allergies, substitutions, budget ceiling, anything FC should know" />
             </Field>
 
-            {submitError && <p className="rounded-2xl bg-red-50 p-4 text-sm font-bold text-red-700">{submitError}</p>}
+            {submitError && <p className="rounded-lg bg-[rgba(168,75,75,0.16)] p-4 text-sm font-bold text-[#f0b0a8]">{submitError}</p>}
             <ActionButton onClick={submitOrder} disabled={!canSubmit || isSubmitting} tone="primary" className="w-full sm:w-fit">
               {isSubmitting ? "Sending request..." : "Send request to FC"} <ArrowRight size={18} />
             </ActionButton>
@@ -334,7 +334,7 @@ export default function OrderPage() {
 
         <aside className="space-y-4">
           <SectionCard title="What happens next">
-            <div className="space-y-3 text-sm leading-6 text-[#726456]">
+            <div className="space-y-3 text-sm leading-6 text-[var(--duck-text-muted)]">
               <StatusPill label="No payment yet" />
               <p>FC reviews pickup, items, urgency, distance, likely product cost and any age checks.</p>
               <p>You receive a quote showing item estimate, delivery fee, service fee, total and FC notes.</p>
@@ -342,10 +342,10 @@ export default function OrderPage() {
             </div>
           </SectionCard>
           <SectionCard title="Service feel">
-            <p className="text-sm leading-6 text-[#726456]">
+            <p className="text-sm leading-6 text-[var(--duck-text-muted)]">
               Premium local errand handling for Tunbridge Wells, Southborough, Rusthall, Pembury and nearby.
             </p>
-            {ageCheckRequired && <p className="mt-4 rounded-2xl bg-[#fff2d5] p-4 text-sm font-black text-[#7a4f00]">ID check handling adds a pilot safety fee and must be verified by the driver.</p>}
+            {ageCheckRequired && <p className="mt-4 rounded-lg border border-[var(--duck-bronze)] bg-[rgba(197,139,67,0.14)] p-4 text-sm font-black text-[#e3bf79]">ID check handling adds a pilot safety fee and must be verified by the driver.</p>}
           </SectionCard>
         </aside>
       </div>
@@ -355,9 +355,9 @@ export default function OrderPage() {
 
 function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-[#fffaf1] p-4">
-      <p className="text-xs font-black uppercase text-[#726456]">{label}</p>
-      <p className="mt-1 text-lg font-black text-[#241124]">{value}</p>
+    <div className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(255,255,255,0.05)] p-4">
+      <p className="text-xs font-black uppercase text-[var(--duck-text-muted)]">{label}</p>
+      <p className="mt-1 text-lg font-black text-[var(--duck-cream)]">{value}</p>
     </div>
   );
 }
@@ -365,7 +365,7 @@ function MiniMetric({ label, value }: { label: string; value: string }) {
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="text-sm font-black text-[#4f4050]">{label}</span>
+      <span className="text-sm font-black text-[var(--duck-text-muted)]">{label}</span>
       <span className="mt-2 block">{children}</span>
     </label>
   );

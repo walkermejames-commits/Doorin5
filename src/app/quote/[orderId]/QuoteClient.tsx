@@ -90,7 +90,7 @@ export function QuoteClient({ orderId }: { orderId: string }) {
     >
       {loading ? (
         <SectionCard>
-          <p className="flex items-center gap-2 font-bold text-[#726456]">
+          <p className="flex items-center gap-2 font-bold text-[var(--duck-text-muted)]">
             <Loader2 className="animate-spin" size={18} /> Loading quote
           </p>
         </SectionCard>
@@ -105,12 +105,12 @@ export function QuoteClient({ orderId }: { orderId: string }) {
             aside={<StatusPill status={quote?.quoteStatus ?? order.status} />}
           >
             {isReviewing ? (
-              <div className="rounded-2xl border border-[#eadfce] bg-[#fffaf1] p-5">
+              <div className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(255,255,255,0.05)] p-5">
                 <p className="flex items-center gap-2 text-lg font-black">
-                  <Clock className="text-[#0f6b4f]" size={22} />
+                  <Clock className="text-[var(--duck-gold)]" size={22} />
                   FC is reviewing your request
                 </p>
-                <p className="mt-2 text-sm leading-6 text-[#726456]">
+                <p className="mt-2 text-sm leading-6 text-[var(--duck-text-muted)]">
                   You will see item/product estimate, delivery fee, service fee and FC notes here once the quote is ready.
                 </p>
               </div>
@@ -119,12 +119,12 @@ export function QuoteClient({ orderId }: { orderId: string }) {
                 <PriceRow label="Item/product estimate" value={formatMoney(quote.itemEstimatePence)} />
                 <PriceRow label="Delivery fee" value={formatMoney(quote.deliveryFeePence)} />
                 <PriceRow label="Service fee" value={formatMoney(quote.serviceFeePence)} />
-                <div className="rounded-2xl bg-[#241124] p-5 text-[#fff8ec]">
-                  <p className="text-sm font-black uppercase tracking-wide text-[#f1c979]">Total to pay</p>
+                <div className="rounded-lg border border-[var(--duck-bronze)] bg-[var(--duck-background-panel-soft)] p-5 text-[var(--duck-cream)]">
+                  <p className="text-sm font-black uppercase tracking-wide text-[var(--duck-gold)]">Total to pay</p>
                   <p className="mt-1 text-4xl font-black">{formatMoney(quote.totalPence)}</p>
                 </div>
-                {quote.fcNotes && <p className="rounded-2xl bg-[#e8f4ed] p-4 text-sm font-bold leading-6 text-[#0f6b4f]">{quote.fcNotes}</p>}
-                {quote.expiresAt && <p className="text-sm font-bold text-[#726456]">Expires: {new Date(quote.expiresAt).toLocaleString("en-GB")}</p>}
+                {quote.fcNotes && <p className="rounded-lg border border-[var(--duck-bronze)] bg-[rgba(201,164,93,0.12)] p-4 text-sm font-bold leading-6 text-[var(--duck-gold)]">{quote.fcNotes}</p>}
+                {quote.expiresAt && <p className="text-sm font-bold text-[var(--duck-text-muted)]">Expires: {new Date(quote.expiresAt).toLocaleString("en-GB")}</p>}
                 {quote.quoteStatus === "sent" && (
                   <div className="flex flex-col gap-3 pt-2 sm:flex-row">
                     <ActionButton onClick={() => quoteAction("accept")} disabled={Boolean(busy)} tone="primary">
@@ -142,25 +142,25 @@ export function QuoteClient({ orderId }: { orderId: string }) {
 
           <aside className="space-y-4">
             <SectionCard title="Your request">
-              <div className="space-y-3 text-sm leading-6 text-[#726456]">
-                <p><strong className="text-[#241124]">Pickup:</strong> {order.pickupHint}</p>
-                <p><strong className="text-[#241124]">Dropoff:</strong> {order.dropoffAddress} ({order.postcode})</p>
-                <p><strong className="text-[#241124]">Urgency:</strong> {order.urgency ?? "ASAP"}</p>
+              <div className="space-y-3 text-sm leading-6 text-[var(--duck-text-muted)]">
+                <p><strong className="text-[var(--duck-cream)]">Pickup:</strong> {order.pickupHint}</p>
+                <p><strong className="text-[var(--duck-cream)]">Dropoff:</strong> {order.dropoffAddress} ({order.postcode})</p>
+                <p><strong className="text-[var(--duck-cream)]">Urgency:</strong> {order.urgency ?? "ASAP"}</p>
                 <ul className="space-y-2">
                   {order.items.map((item) => (
-                    <li key={`${item.name}-${item.quantity}`} className="rounded-xl bg-white p-3 font-semibold text-[#241124]">
+                    <li key={`${item.name}-${item.quantity}`} className="rounded-lg bg-[rgba(255,255,255,0.05)] p-3 font-semibold text-[var(--duck-cream)]">
                       {item.name} x{item.quantity}
-                      {item.notes ? <span className="block text-xs font-bold text-[#726456]">{item.notes}</span> : null}
+                      {item.notes ? <span className="block text-xs font-bold text-[var(--duck-text-muted)]">{item.notes}</span> : null}
                     </li>
                   ))}
                 </ul>
               </div>
             </SectionCard>
             <SectionCard title="Promise">
-              <p className="text-sm leading-6 text-[#726456]">
+              <p className="text-sm leading-6 text-[var(--duck-text-muted)]">
                 Payment opens only after you accept FC&apos;s quote. Paid requests then move to dispatch and live tracking.
               </p>
-              <Sparkles className="mt-4 text-[#f1c979]" />
+              <Sparkles className="mt-4 text-[var(--duck-gold)]" />
             </SectionCard>
           </aside>
         </div>
@@ -171,9 +171,9 @@ export function QuoteClient({ orderId }: { orderId: string }) {
 
 function PriceRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 rounded-2xl border border-[#eadfce] bg-white p-4">
-      <span className="font-bold text-[#726456]">{label}</span>
-      <span className="text-lg font-black text-[#241124]">{value}</span>
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-[var(--duck-bronze)] bg-[rgba(255,255,255,0.05)] p-4">
+      <span className="font-bold text-[var(--duck-text-muted)]">{label}</span>
+      <span className="text-lg font-black text-[var(--duck-cream)]">{value}</span>
     </div>
   );
 }
