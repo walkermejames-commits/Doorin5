@@ -14,11 +14,20 @@ type QuotePayload = {
   quote: DeliveryQuote | null;
 };
 
+type CheckoutSession = {
+  provider: "stripe" | "local_fallback";
+  id?: string;
+  sessionId?: string;
+  checkoutUrl?: string | null;
+  amountTotalPence: number;
+};
+
 export function QuoteClient({ orderId }: { orderId: string }) {
   const [payload, setPayload] = useState<QuotePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [checkoutSession, setCheckoutSession] = useState<CheckoutSession | null>(null);
 
   const loadQuote = useCallback(async () => {
     setLoading(true);
@@ -86,16 +95,32 @@ export function QuoteClient({ orderId }: { orderId: string }) {
         window.location.assign(checkoutData.checkoutUrl);
         return;
       }
+      setCheckoutSession(checkoutData);
+      setBusy("");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Checkout could not be created.");
+      setBusy("");
+    }
+  }
+
+  async function completeLocalFallbackPayment() {
+    if (!checkoutSession) return;
+    setBusy("payment");
+    setError("");
+    try {
       const completion = await fetch("/api/payments/complete-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId, providerSessionId: checkoutData.id }),
+        body: JSON.stringify({
+          orderId,
+          providerSessionId: checkoutSession.sessionId ?? checkoutSession.id ?? `local_fallback_checkout_${orderId}`,
+        }),
       });
       const completionEnvelope = await completion.json();
       if (!completion.ok) throw new Error(completionEnvelope.error ?? "Local test payment could not be completed.");
       window.location.assign(`/track/${orderId}?checkout=local_fallback`);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Checkout could not be created.");
+      setError(caught instanceof Error ? caught.message : "Local test payment could not be completed.");
       setBusy("");
     }
   }
@@ -157,7 +182,22 @@ export function QuoteClient({ orderId }: { orderId: string }) {
                     </ActionButton>
                   </div>
                 )}
-                {quote.quoteStatus === "accepted" && <ActionButton onClick={startCheckout} disabled={Boolean(busy)} tone="primary">Continue to payment</ActionButton>}
+                {quote.quoteStatus === "accepted" && !checkoutSession && (
+                  <ActionButton onClick={startCheckout} disabled={Boolean(busy)} tone="primary">
+                    {busy === "checkout" ? "Preparing checkout..." : "Continue to payment"} <CreditCard size={18} />
+                  </ActionButton>
+                )}
+                {checkoutSession?.provider === "local_fallback" && (
+                  <div className="rounded-2xl border border-[#eadfce] bg-[#fffaf1] p-5">
+                    <p className="font-black text-[#241124]">Sandbox checkout is ready.</p>
+                    <p className="mt-2 text-sm leading-6 text-[#726456]">
+                      No real card will be charged. Confirm the test payment of {formatMoney(checkoutSession.amountTotalPence)} to move this order into dispatch and tracking.
+                    </p>
+                    <ActionButton onClick={completeLocalFallbackPayment} disabled={Boolean(busy)} tone="dark" className="mt-4">
+                      {busy === "payment" ? "Completing test payment..." : "Complete test payment"} <CreditCard size={18} />
+                    </ActionButton>
+                  </div>
+                )}
               </div>
             )}
           </SectionCard>

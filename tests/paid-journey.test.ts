@@ -6,6 +6,7 @@ import { POST as completeTestPayment } from "../src/app/api/payments/complete-te
 import { POST as dispatchOrder } from "../src/app/api/dispatch/route";
 import { POST as progressDriver } from "../src/app/api/driver/progress/route";
 import { POST as completeDelivery } from "../src/app/api/driver/complete/route";
+import { POST as updateQuote } from "../src/app/api/quotes/[orderId]/route";
 import { calculateBasketTotals } from "../src/lib/basket-pricing";
 import { findLocalFallbackOrder, listLocalCompletionRecords } from "../src/lib/local-fallback-store";
 import { buildCheckoutBreakdown } from "../src/lib/stripe-checkout";
@@ -27,6 +28,7 @@ async function main() {
   try {
     testProductPricing();
     const orderId = await testOrderCreationAndCheckout();
+    await testCustomQuoteCheckout();
     await testDriverLifecycle(orderId);
     await testWebhookFulfilment();
     console.log("Paid journey tests passed: pricing, order creation, checkout, webhook, driver status, completion.");
@@ -36,6 +38,52 @@ async function main() {
       else process.env[key] = value;
     }
   }
+}
+
+async function testCustomQuoteCheckout() {
+  const created = await createOrder(jsonRequest("http://localhost/api/orders", {
+    customerName: "Custom Quote Tester",
+    customerPhone: "07000 111111",
+    customerEmail: "custom@example.com",
+    pickupHint: "Closest open pharmacy",
+    dropoffAddress: "The Pantiles, Tunbridge Wells",
+    postcode: "TN1 1AA",
+    items: [{ name: "A specific custom item", quantity: 1 }],
+  }));
+  const createdEnvelope = await created.json();
+  const orderId = createdEnvelope.data.order.id as string;
+  assert.equal(createdEnvelope.data.order.pricingReady, false);
+
+  const sent = await updateQuote(jsonRequest(`http://localhost/api/quotes/${orderId}`, {
+    action: "send",
+    itemEstimatePence: 1200,
+    deliveryFeePence: 599,
+    serviceFeePence: 240,
+  }), { params: Promise.resolve({ orderId }) });
+  assert.equal(sent.status, 200);
+  assert.equal(findLocalFallbackOrder(orderId).status, "quote_sent");
+
+  const accepted = await updateQuote(jsonRequest(`http://localhost/api/quotes/${orderId}`, { action: "accept" }), {
+    params: Promise.resolve({ orderId }),
+  });
+  assert.equal(accepted.status, 200);
+  assert.equal(findLocalFallbackOrder(orderId).status, "payment_pending");
+  assert.equal(findLocalFallbackOrder(orderId).paymentStatus, "pending");
+
+  const checkout = await createCheckout(jsonRequest("http://localhost/api/checkout", { orderId }));
+  const checkoutEnvelope = await checkout.json();
+  assert.equal(checkout.status, 201);
+  assert.equal(checkoutEnvelope.data.provider, "local_fallback");
+  assert.equal(checkoutEnvelope.data.amountTotalPence, 2039);
+  assert.equal(findLocalFallbackOrder(orderId).paymentStatus, "pending");
+
+  const completed = await completeTestPayment(jsonRequest("http://localhost/api/payments/complete-test", {
+    orderId,
+    providerSessionId: checkoutEnvelope.data.id,
+  }));
+  assert.equal(completed.status, 201);
+  assert.equal(findLocalFallbackOrder(orderId).status, "paid");
+  assert.equal(findLocalFallbackOrder(orderId).paymentStatus, "paid");
 }
 
 function testProductPricing() {
